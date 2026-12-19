@@ -9,7 +9,7 @@ import aiohttp
 from custom_components.aguasgo.helpers import (
     SessionStore,
     async_create_client,
-    async_get_http_session,
+    async_create_http_session,
     session_store_key,
 )
 
@@ -19,9 +19,9 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
 
-async def test_http_session_is_shared_and_cookieless(hass: HomeAssistant) -> None:
-    session = async_get_http_session(hass)
-    assert session is async_get_http_session(hass)
+async def test_http_session_is_per_client_and_cookieless(hass: HomeAssistant) -> None:
+    session = async_create_http_session(hass)
+    assert session is not async_create_http_session(hass)
     assert isinstance(session.cookie_jar, aiohttp.DummyCookieJar)
 
 
@@ -29,6 +29,10 @@ async def test_create_client(hass: HomeAssistant) -> None:
     client = async_create_client(hass, "emivasa", SESSION)
     assert client.base_url == "https://www.emivasa.es"
     assert client.is_authenticated
+    # Each client has its own session: Home Assistant closes a session when the
+    # config entry that created it unloads, so sharing one breaks reloads.
+    other = async_create_client(hass, "emivasa", SESSION)
+    assert client._session is not other._session
 
 
 async def test_session_store(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:

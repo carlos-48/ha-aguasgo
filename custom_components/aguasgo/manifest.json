@@ -10,5 +10,5 @@
   "issue_tracker": "https://github.com/carlos-48/ha-aguasgo/issues",
   "loggers": ["aguasgo"],
   "requirements": ["aguasgo-py==2026.12.1"],
-  "version": "2026.12.2"
+  "version": "2026.12.3"
 }

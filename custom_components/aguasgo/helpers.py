@@ -9,26 +9,22 @@ import aiohttp
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.storage import Store
-from homeassistant.util.hass_dict import HassKey
 
 from aguasgo import AguasGoClient, SessionState, get_site
 
 from .const import COST_STORE_VERSION, DOMAIN, SESSION_STORE_VERSION
 
-_HTTP_SESSION: HassKey[aiohttp.ClientSession] = HassKey(f"{DOMAIN}_http_session")
-
 
 @callback
-def async_get_http_session(hass: HomeAssistant) -> aiohttp.ClientSession:
-    """Return the integration HTTP session.
+def async_create_http_session(hass: HomeAssistant) -> aiohttp.ClientSession:
+    """Create an HTTP session for one client.
 
-    It has no cookie jar: every client manages the cookies of its own account,
-    so several accounts on the same site never share a session.
+    It has no cookie jar: every client manages the cookies of its own account.
+    A new session is created for every config entry setup and every config flow
+    because Home Assistant closes a session when the config entry that created
+    it is unloaded (sharing one would break the other entries and reloads).
     """
-    if (session := hass.data.get(_HTTP_SESSION)) is None:
-        session = async_create_clientsession(hass, cookie_jar=aiohttp.DummyCookieJar())
-        hass.data[_HTTP_SESSION] = session
-    return session
+    return async_create_clientsession(hass, cookie_jar=aiohttp.DummyCookieJar())
 
 
 @callback
@@ -38,7 +34,7 @@ def async_create_client(
     """Create a client for a known site."""
     return AguasGoClient(
         get_site(site_id),
-        session=async_get_http_session(hass),
+        session=async_create_http_session(hass),
         session_state=session_state,
     )
 

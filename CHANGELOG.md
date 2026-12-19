@@ -3,6 +3,15 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.3] - 2026-12-19
+
+### Fixed
+
+- Reloading the integration (for example after changing the cost option) failed
+  with "Session is closed": Home Assistant closes the HTTP session of a config
+  entry when it unloads, and the integration shared one session. Every entry and
+  config flow now gets its own session.
+
 ## [2026.12.2] - 2026-12-19
 
 ### Added

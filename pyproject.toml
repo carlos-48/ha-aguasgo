@@ -1,6 +1,6 @@
 [project]
 name = "ha-aguasgo"
-version = "2026.12.2"
+version = "2026.12.3"
 description = "Home Assistant integration for Global Omnium water consumption."
 readme = "README.md"
 license = "MIT"
