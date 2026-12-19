@@ -92,11 +92,40 @@ configuración y reinicia.
 2. Elige la **web de tu compañía** (en València ciudad es **Emivasa**), tu e-mail
    y tu contraseña de la Oficina Virtual. Las cuentas son de una sola web.
 3. Introduce el **código de 6 dígitos** que te llega por e-mail.
-4. En **Ajustes → Paneles → Energía → Consumo de agua** añade la estadística
-   *Water consumption &lt;contrato&gt;*.
 
 La primera importación del histórico se hace en segundo plano y puede tardar
-unos minutos.
+unos minutos (unos 5 minutos para 5 años de datos horarios).
+
+## Panel de Energía (consumo de agua)
+
+La integración no crea un sensor de consumo para el panel: importa el consumo
+**hora a hora** como una *estadística externa*, con su hora real de consumo y
+todo el histórico disponible. Para añadirla:
+
+1. Ve a **Ajustes → Paneles → Energía** (o abre el panel **Energía** y pulsa
+   el menú ⋮ → **Configuración de energía**).
+2. En **Consumo de agua**, pulsa **Añadir fuente de agua**.
+3. En *Consumo de agua* elige **Consumo de agua &lt;contrato&gt;** (por ejemplo
+   *Consumo de agua 01234567/001*). El nombre sigue el idioma de Home Assistant:
+   *Water consumption …* en inglés, *Consum d'aigua …* en catalán.
+4. Opcional, para ver el coste: elige **Usar un precio fijo** e indica el precio
+   por m³ (en tu factura: importe del suministro y alcantarillado variable entre
+   m³ facturados; los fijos por cuota no se pueden repartir por horas).
+5. Guarda. Los datos aparecen en el panel en cuanto termina la importación; usa
+   las vistas por día, semana, mes o año y el comparador con el periodo anterior
+   para comparar con años anteriores.
+
+Notas:
+
+- No elijas el sensor **Lectura del contador** como fuente: solo cambia cuando
+  la web publica (una vez al día) y repartiría el consumo de todo el día en una
+  hora. La estadística externa coloca cada litro en su hora.
+- Las horas más recientes aparecen con el retraso de la Oficina Virtual (hasta
+  ~24 h): es normal que el día de hoy salga vacío o incompleto.
+- La estadística está en litros; el panel la muestra en la unidad de tu sistema
+  (m³ con el sistema métrico) y el precio fijo se indica en esa unidad.
+- Si antes usabas otra fuente para el agua (sensores propios, `utility_meter`,
+  plantillas…), quítala del panel para no contar el consumo dos veces.
 
 ## Cómo funciona y limitaciones
 
