@@ -316,6 +316,8 @@ async def test_diagnostics(
         assert secret not in text
     assert result["contracts"][0]["status"] == "Activo"
     assert result["authenticated"] is True
+    assert result["cost_mode"] == "none"
+    assert result["invoices"] == []
 
 
 async def test_backfill_walk(hass: HomeAssistant) -> None:
@@ -444,6 +446,16 @@ async def test_invoice_cost(
     # 61 EUR invoiced for 1 Sep - 1 Nov (122 L); the rest estimated.
     expected = 61.0 + (liters - 122.0) * per_liter
     assert await _last_cost(hass) == pytest.approx(expected)
+    diagnostics = await async_get_config_entry_diagnostics(hass, mock_entry)
+    assert diagnostics["invoices"] == [
+        {
+            "periods": 1,
+            "period_days": 61,
+            "matched_by_period": 1,
+            "matched_by_date": 0,
+            "unmatched": 0,
+        }
+    ]
 
     # A new day published: only the new hours are added, invoices are not re-read.
     _history(mock_client, NOW + timedelta(hours=1))

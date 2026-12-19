@@ -101,7 +101,7 @@
           "price": "Precio por m³"
         },
         "data_description": {
-          "cost_mode": "Con facturas, el importe de cada factura (cuotas fijas e impuestos incluidos) se reparte entre las horas de su bimestre según lo consumido; lo aún no facturado se estima y se corrige al llegar la factura.",
+          "cost_mode": "Con facturas, el importe de cada factura (cuotas fijas e impuestos incluidos) se reparte entre las horas de su periodo de facturación (mensual, bimestral o trimestral, según tu compañía) según lo consumido; lo aún no facturado se estima y se corrige al llegar la factura.",
           "price": "Obligatorio con precio fijo. Con facturas, se usa para estimar lo aún no facturado (vacío: precio medio de la factura más cercana)."
         }
       }

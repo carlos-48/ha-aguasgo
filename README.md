@@ -148,7 +148,7 @@ se recalcula todo el histórico automáticamente.
 | Qué muestra | Solo consumo | Litros × tu precio | Lo que realmente pagas |
 | Cuotas fijas e impuestos | — | Solo si los incluyes en el precio | Incluidos |
 | Coste de una hora sin consumo | — | 0 € | 0 € (las cuotas se reparten entre las horas con consumo) |
-| Total de cada bimestre | — | Aproximado | Igual que la factura |
+| Total de cada periodo de facturación | — | Aproximado | Igual que la factura |
 | Datos que lee de la web | — | Ninguno | Facturas y lecturas facturadas (una vez al día) |
 | Lo aún no facturado | — | — | Estimado y corregido al llegar la factura |
 
@@ -160,22 +160,36 @@ se recalcula todo el histórico automáticamente.
   porque faltan las cuotas fijas (de servicio, contador, etc.).
 - **Importe real de las facturas**: si quieres que el panel muestre **lo que
   pagas de verdad**. Cada factura (con cuotas fijas e impuestos) se reparte
-  entre las horas de su bimestre en proporción al agua usada en cada hora, de
-  modo que cada bimestre suma exactamente su factura. Como en muchas facturas la
+  entre las horas de su periodo de facturación en proporción al agua usada en
+  cada hora, de modo que cada periodo suma exactamente su factura. Como en muchas facturas la
   mayor parte son cuotas fijas, el coste por litro que se ve es alto (p. ej.
   4–6 €/m³) aunque el precio del agua sea bajo; no lo uses para valorar ahorros
   por litro.
 
 ### Detalles del modo facturas
 
-- Los bimestres se delimitan con las fechas de las **lecturas facturadas** de la
-  web; cada factura se asigna a su bimestre (las rectificativas del mismo
-  bimestre se suman). Las facturas sin bimestre, como la de alta, se ignoran.
-- Las horas de un bimestre **aún sin factura** (el actual, o anteriores a la
+- **Periodo de facturación**: cada compañía o municipio factura con su
+  periodicidad (mensual, bimestral, trimestral…). La integración no la supone:
+  cada periodo va de una **lectura facturada** de la web a la siguiente, así que
+  sirve para cualquier periodicidad, e incluso si cambia con el tiempo.
+- **Qué factura corresponde a cada periodo**: si el concepto de la factura
+  indica el periodo (por ejemplo *2026 6º Bimestre* o *2027 1º Trimestre*), se
+  usa ese dato. Si no se reconoce, se asigna por fechas a la última lectura
+  facturada anterior a la factura (como mucho 60 días antes). Las facturas del
+  mismo periodo (rectificativas) se suman. La de alta se ignora.
+- Si alguna factura no se puede asignar, el registro de Home Assistant lo
+  avisa y esas horas se estiman. Los **diagnósticos** de la integración
+  muestran cuántos periodos se han encontrado, su duración típica en días y
+  cómo se ha asignado cada factura; adjúntalos si abres una incidencia.
+- Las horas de un periodo **aún sin factura** (el actual, o anteriores a la
   primera factura disponible) se **estiman** con el campo *Precio por m³* si lo
   rellenas, o, si lo dejas vacío, con el precio medio (importe / m³ facturados)
   de la factura más cercana en el tiempo. Cuando llega la factura, el coste de
-  ese bimestre se **recalcula** solo con el importe real.
+  ese periodo se **recalcula** solo con el importe real.
+- Verificado con una cuenta real de Emivasa (facturación bimestral): los 29
+  periodos con factura coinciden al céntimo. Otras periodicidades están
+  cubiertas por las pruebas automáticas, pero no se han probado con cuentas
+  reales.
 - Las facturas se consultan una vez al día (los últimos 6 años que ofrece la
   web); el consumo horario anterior a las facturas disponibles se estima.
 - Si la web no responde al pedir las facturas, el consumo se sigue

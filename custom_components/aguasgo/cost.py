@@ -139,30 +139,94 @@ def _local_midnight(day: date) -> datetime:
     return datetime.combine(day, time.min, LOCAL_TZ).astimezone(UTC)
 
 
-def invoiced_periods(
-    billed: Iterable[BilledReading], invoices: Iterable[Invoice]
-) -> tuple[InvoicedPeriod, ...]:
+MAX_INVOICE_DELAY = timedelta(days=60)
+"""Longest time between a billed reading and its invoice when matching by date."""
+
+_NOT_CONSUMPTION = ("ALTA",)
+"""Invoice concepts that are not consumption (e.g. the connection fee)."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class InvoiceMatch:
+    """Invoiced billing periods and how the invoices were matched."""
+
+    periods: tuple[InvoicedPeriod, ...]
+    by_period: int
+    """Invoices matched by their billing period (e.g. ``2026 6º Bimestre``)."""
+    by_date: int
+    """Invoices matched by date (billing period not recognized)."""
+    unmatched: int
+    """Consumption invoices that could not be matched."""
+    period_days: int | None
+    """Typical length of a billing period (monthly ≈ 30, bimonthly ≈ 61, quarterly ≈ 91)."""
+
+
+def match_invoices(billed: Iterable[BilledReading], invoices: Iterable[Invoice]) -> InvoiceMatch:
     """Match invoices with the billing periods delimited by billed meter readings.
 
     A period runs from the day of the previous billed reading to the day of its
-    own reading. Invoices for the same period (e.g. corrections) are added up;
-    invoices without a period (such as the connection fee) are ignored.
+    own reading, whatever the billing frequency (monthly, bimonthly, quarterly).
+    An invoice is matched by its billing period when the site states one in a
+    recognized format; otherwise by date, with the last billed reading taken at
+    most ``MAX_INVOICE_DELAY`` before the invoice was issued. Invoices of the same
+    period (e.g. corrections) are added up; the connection fee is ignored.
     """
+    readings = sorted(billed, key=lambda reading: reading.read_on)
+    keys = {reading.period for reading in readings[1:]}
     amounts: dict[str, float] = {}
+    by_period, dated, unmatched = 0, [], 0
     for invoice in invoices:
-        if invoice.billing_period:
+        if invoice.billing_period and invoice.billing_period in keys:
             amounts[invoice.billing_period] = (
                 amounts.get(invoice.billing_period, 0.0) + invoice.amount_eur
             )
+            by_period += 1
+        elif not invoice.concept.upper().startswith(_NOT_CONSUMPTION):
+            dated.append(invoice)
+    by_date = 0
+    keyed = set(amounts)
+    first_end = readings[1].read_on if len(readings) > 1 else None
+    for invoice in dated:
+        if first_end is None or invoice.issued_on < first_end:
+            continue  # older than the billed readings served by the site
+        candidates = [
+            reading
+            for reading in readings[1:]
+            if reading.read_on <= invoice.issued_on
+            and invoice.issued_on - reading.read_on <= MAX_INVOICE_DELAY
+            and reading.period not in keyed
+        ]
+        if not candidates:
+            unmatched += 1
+            continue
+        key = candidates[-1].period
+        amounts[key] = amounts.get(key, 0.0) + invoice.amount_eur
+        by_date += 1
     periods: list[InvoicedPeriod] = []
-    for previous, current in pairwise(sorted(billed, key=lambda reading: reading.read_on)):
-        amount = amounts.get(current.period)
+    lengths: list[int] = []
+    for previous, current in pairwise(readings):
         start, end = _local_midnight(previous.read_on), _local_midnight(current.read_on)
-        if amount is None or end <= start:
+        if end <= start:
+            continue
+        lengths.append((current.read_on - previous.read_on).days)
+        if (amount := amounts.get(current.period)) is None:
             continue
         price = amount / current.consumption_m3 if current.consumption_m3 > 0 else None
         periods.append(InvoicedPeriod(start=start, end=end, amount=amount, price=price))
-    return tuple(periods)
+    return InvoiceMatch(
+        periods=tuple(periods),
+        by_period=by_period,
+        by_date=by_date,
+        unmatched=unmatched,
+        period_days=sorted(lengths)[len(lengths) // 2] if lengths else None,
+    )
+
+
+def invoiced_periods(
+    billed: Iterable[BilledReading], invoices: Iterable[Invoice]
+) -> tuple[InvoicedPeriod, ...]:
+    """Return the invoiced billing periods (see ``match_invoices``)."""
+    return match_invoices(billed, invoices).periods
 
 
 def hourly_costs(hours: Sequence[HourValue], tariff: Tariff) -> list[HourValue]:

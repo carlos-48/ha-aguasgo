@@ -17,6 +17,7 @@ from custom_components.aguasgo.cost import (
     cost_statistic_name,
     hourly_costs,
     invoiced_periods,
+    match_invoices,
 )
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -33,12 +34,18 @@ def _billed(day: date, period: str, m3: float) -> BilledReading:
     )
 
 
-def _invoice(period: str | None, amount: float) -> Invoice:
+def _invoice(
+    period: str | None,
+    amount: float,
+    *,
+    concept: str | None = None,
+    issued: date = date(2026, 3, 1),
+) -> Invoice:
     return Invoice(
         number="N",
-        concept=period or "ALTA",
+        concept=concept or period or "ALTA",
         billing_period=period,
-        issued_on=date(2026, 3, 1),
+        issued_on=issued,
         amount_eur=amount,
         status="Pagado",
     )
@@ -144,3 +151,46 @@ def test_statistics_rows_and_metadata() -> None:
     assert meta["unit_of_measurement"] == "EUR"
     assert meta["has_sum"] is True
     assert meta["statistic_id"] == "aguasgo:emivasa_1_2_cost"
+
+
+def test_monthly_invoices_matched_by_date() -> None:
+    """Unknown concept formats (e.g. monthly invoices) are matched by date."""
+    billed = [
+        _billed(date(2026, 1, 5), "2026/1", 5),
+        _billed(date(2026, 2, 5), "2026/2", 6),
+        _billed(date(2026, 3, 5), "2026/3", 4),
+    ]
+    invoices = [
+        _invoice(None, 99.0, concept="ALTA", issued=date(2026, 2, 6)),
+        _invoice(None, 1.0, concept="Enero 2025", issued=date(2025, 2, 1)),  # before history
+        _invoice(None, 20.0, concept="Febrero 2026", issued=date(2026, 2, 15)),
+        _invoice(None, 18.0, concept="Marzo 2026", issued=date(2026, 3, 20)),
+        _invoice(None, 7.0, concept="Mayo 2026", issued=date(2026, 6, 1)),  # too late
+    ]
+    match = match_invoices(billed, invoices)
+    assert [(p.amount, p.price) for p in match.periods] == [(20.0, 20 / 6), (18.0, 4.5)]
+    assert (match.by_period, match.by_date, match.unmatched) == (0, 2, 1)
+    assert match.period_days == 31
+
+
+def test_quarterly_invoices_matched_by_period() -> None:
+    billed = [
+        _billed(date(2026, 1, 10), "2026/1", 5),
+        _billed(date(2026, 4, 10), "2026/2", 30),
+    ]
+    invoices = [
+        _invoice("2026/2", 90.0, concept="2026 2º Trimestre", issued=date(2026, 4, 20)),
+        _invoice(None, -10.0, concept="Rectificativa", issued=date(2026, 4, 25)),
+    ]
+    match = match_invoices(billed, invoices)
+    # The correction is not matched by date: its period already has an invoice.
+    assert [(p.amount, p.price) for p in match.periods] == [(90.0, 3.0)]
+    assert (match.by_period, match.by_date, match.unmatched) == (1, 0, 1)
+    assert match.period_days == 90
+
+
+def test_match_without_billed_readings() -> None:
+    match = match_invoices([], [_invoice("2026/2", 9.0, concept="Febrero")])
+    assert match.periods == ()
+    assert match.period_days is None
+    assert (match.by_period, match.by_date, match.unmatched) == (0, 0, 0)

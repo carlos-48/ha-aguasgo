@@ -27,6 +27,17 @@ async def async_get_config_entry_diagnostics(
         "authenticated": coordinator.client.is_authenticated,
         "history_import_running": coordinator.backfill_running,
         "refreshed_at": data.refreshed_at.isoformat() if data.refreshed_at else None,
+        "cost_mode": coordinator.cost_mode,
+        "invoices": [
+            {
+                "periods": len(match.periods),
+                "period_days": match.period_days,
+                "matched_by_period": match.by_period,
+                "matched_by_date": match.by_date,
+                "unmatched": match.unmatched,
+            }
+            for match in coordinator.invoice_matches.values()
+        ],
         "contracts": [
             {
                 "status": item.contract.status,

@@ -3,6 +3,17 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.4] - 2026-12-19
+
+### Changed
+
+- Invoice cost works with any billing frequency (monthly, bimonthly,
+  quarterly…): periods are delimited by the billed readings, and invoices whose
+  concept does not state a recognized period are matched by date (last billed
+  reading up to 60 days before the invoice). Unmatched invoices are logged.
+- Diagnostics show the number of billing periods, their typical length and how
+  the invoices were matched.
+
 ## [2026.12.3] - 2026-12-19
 
 ### Fixed

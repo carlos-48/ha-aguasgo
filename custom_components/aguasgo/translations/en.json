@@ -101,7 +101,7 @@
           "price": "Price per m³"
         },
         "data_description": {
-          "cost_mode": "With invoices, each invoice total (fixed fees and taxes included) is spread over the hours of its billing period according to the water used; what is not invoiced yet is estimated and corrected when the invoice arrives.",
+          "cost_mode": "With invoices, each invoice total (fixed fees and taxes included) is spread over the hours of its billing period (monthly, bimonthly or quarterly, depending on your company) according to the water used; what is not invoiced yet is estimated and corrected when the invoice arrives.",
           "price": "Required for a fixed price. With invoices, used to estimate what is not invoiced yet (empty: average price of the closest invoice)."
         }
       }

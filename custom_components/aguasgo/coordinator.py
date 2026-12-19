@@ -37,12 +37,13 @@ from .const import (
     TARIFF_REFRESH_INTERVAL,
 )
 from .cost import (
+    InvoiceMatch,
     Tariff,
     build_cost_statistics,
     cost_metadata,
     cost_statistic_id,
     hourly_costs,
-    invoiced_periods,
+    match_invoices,
 )
 from .statistics import (
     async_backfill_readings,
@@ -116,6 +117,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         price = config_entry.options.get(CONF_PRICE)
         self.price: float | None = float(price) if price is not None else None
         self._tariffs: dict[str, tuple[Tariff, datetime]] = {}
+        self.invoice_matches: dict[str, InvoiceMatch] = {}
 
     async def _async_update_data(self) -> AguasGoData:
         """Keep the session alive and, when due, refresh consumption data."""
@@ -226,11 +228,23 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         except AguasGoError as err:
             _LOGGER.warning("Could not read the invoices, the cost will be updated later: %s", err)
             return cached[0] if cached is not None else None
-        tariff = Tariff(
-            mode=COST_MODE_INVOICES,
-            price=self.price,
-            periods=invoiced_periods(billed, invoices),
+        match = match_invoices(billed, invoices)
+        self.invoice_matches[contract.reference] = match
+        if match.unmatched:
+            _LOGGER.warning(
+                "%d of %d invoices could not be matched with a billing period; "
+                "their hours are estimated",
+                match.unmatched,
+                len(invoices),
+            )
+        _LOGGER.debug(
+            "Invoices: %d periods (about %s days each), %d matched by period, %d by date",
+            len(match.periods),
+            match.period_days,
+            match.by_period,
+            match.by_date,
         )
+        tariff = Tariff(mode=COST_MODE_INVOICES, price=self.price, periods=match.periods)
         self._tariffs[contract.reference] = (tariff, now)
         return tariff
 
