@@ -19,6 +19,38 @@ resto de empresas del grupo). Usa la librería
 
 No está afiliada a Global Omnium. Solo **lee** datos: nunca modifica nada de tu cuenta.
 
+## Compañías compatibles
+
+Funciona con las webs del grupo **Global Omnium** que comparten la misma
+Oficina Virtual. Todas tienen el mismo acceso en dos pasos (comprobado); con una
+cuenta real solo se ha probado Emivasa. Elige en la configuración la web en la
+que entras normalmente:
+
+| Compañía | Web | Zona |
+| --- | --- | --- |
+| **Emivasa** (Empresa Mixta Valenciana de Aguas) | [emivasa.es](https://www.emivasa.es) | València ciudad |
+| **Aguas de Valencia** | [aguasdevalencia.es](https://www.aguasdevalencia.es) | Área metropolitana y Comunitat Valenciana |
+| **Egevasa** (Empresa General Valenciana del Agua) | [egevasa.es](https://www.egevasa.es) | Municipios de la provincia de Valencia |
+| **Aigües de Sagunt** | [aiguesdesagunt.es](https://www.aiguesdesagunt.es) | Sagunto / Sagunt |
+| **Aguas de Chiva** | [aguasdechiva.es](https://www.aguasdechiva.es) | Chiva |
+| **Aigües d'Altea** | [aguasdealtea.es](https://www.aguasdealtea.es) | Altea |
+| **Aigües d'Ondara** | [aiguesondara.globalomnium.com](https://aiguesondara.globalomnium.com) | Ondara |
+| **Aigües de Morella** | [aiguesdemorella.es](https://www.aiguesdemorella.es) | Morella |
+| **Aigües de Tortosa** | [aiguesdetortosa.cat](https://www.aiguesdetortosa.cat) | Tortosa |
+| **Aigües de Catalunya** | [aigües.cat](https://www.xn--aiges-mva.cat) | Catalunya |
+| **Aigües Malgrat** | [aiguesmalgrat.cat](https://www.aiguesmalgrat.cat) | Malgrat de Mar |
+| **Aigües d'Altafulla** | [aiguesaltafulla.cat](https://www.aiguesaltafulla.cat) | Altafulla |
+| **Sastesa** | [sastesa.es](https://www.sastesa.es) | — |
+| **Global Omnium** | [globalomnium.com](https://www.globalomnium.com) | Clientes del grupo |
+| **Global Omnium Inversiones** | [globalomniuminversiones.com](https://www.globalomniuminversiones.com) | — |
+
+Si tu compañía usa la misma Oficina Virtual (`/VirtualOffice/Login`) y no está
+en la lista, abre una [incidencia](https://github.com/carlos-48/ha-aguasgo/issues).
+
+*Palabras clave: contador de agua, consumo de agua, agua Valencia, Emivasa,
+Aguas de Valencia, Egevasa, Global Omnium, Oficina Virtual, lectura del contador,
+water meter, Spain.*
+
 ## Qué ofrece
 
 - **Panel de Energía → Agua**: estadística horaria de consumo (litros) por
