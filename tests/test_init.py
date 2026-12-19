@@ -13,8 +13,10 @@ from aguasgo import (
     AguasGoConnectionError,
     AguasGoRequestError,
     AguasGoSessionExpiredError,
+    BilledReading,
     Contract,
     HourlyConsumption,
+    Invoice,
 )
 from aguasgo.const import LOCAL_TZ
 from homeassistant.components.recorder.statistics import get_last_statistics, get_metadata
@@ -28,7 +30,15 @@ from pytest_homeassistant_custom_component.components.recorder.common import (
     async_wait_recording_done,
 )
 
-from custom_components.aguasgo.const import BACKFILL_STOP_EMPTY_WINDOWS, DOMAIN
+from custom_components.aguasgo.const import (
+    BACKFILL_STOP_EMPTY_WINDOWS,
+    CONF_COST_MODE,
+    CONF_PRICE,
+    COST_MODE_FIXED,
+    COST_MODE_INVOICES,
+    DOMAIN,
+)
+from custom_components.aguasgo.cost import cost_statistic_id
 from custom_components.aguasgo.diagnostics import async_get_config_entry_diagnostics
 from custom_components.aguasgo.helpers import session_store_key
 from custom_components.aguasgo.statistics import (
@@ -38,9 +48,11 @@ from custom_components.aguasgo.statistics import (
 )
 
 from .conftest import (
+    BILLED,
     CONTRACT,
     EMAIL,
     HISTORY_START,
+    INVOICES,
     PASSWORD,
     REFERENCE,
     SITE,
@@ -369,3 +381,195 @@ async def test_statistic_name_follows_language(
 )
 def test_statistic_name(language: str, name: str) -> None:
     assert statistic_name("1/2", language) == name
+
+
+# Cost ------------------------------------------------------------------------------
+
+COST_ID = cost_statistic_id(SITE, REFERENCE)
+
+
+async def _last_cost(hass: HomeAssistant) -> float | None:
+    stats = await get_instance(hass).async_add_executor_job(
+        partial(get_last_statistics, hass, 1, COST_ID, convert_units=True, types={"sum"})
+    )
+    rows = stats.get(COST_ID)
+    return float(rows[0]["sum"] or 0.0) if rows else None
+
+
+async def _setup_with_options(
+    hass: HomeAssistant, entry: MockConfigEntry, client: MagicMock, options: dict[str, Any]
+) -> float:
+    """Set up with cost options; return the litres imported."""
+    hass.config_entries.async_update_entry(entry, options=options)
+    _history(client, NOW - timedelta(days=1))
+    await _setup(hass, entry)
+    return float((await _last_stat(hass))["sum"])
+
+
+@pytest.mark.usefixtures("stored_session")
+async def test_no_cost_by_default(
+    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
+) -> None:
+    _history(mock_client, NOW - timedelta(days=1))
+    await _setup(hass, mock_entry)
+    assert await _last_cost(hass) is None
+    mock_client.get_invoices.assert_not_called()
+
+
+@pytest.mark.usefixtures("stored_session")
+async def test_fixed_price_cost(
+    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
+) -> None:
+    liters = await _setup_with_options(
+        hass, mock_entry, mock_client, {CONF_COST_MODE: COST_MODE_FIXED, CONF_PRICE: 2.0}
+    )
+    assert await _last_cost(hass) == pytest.approx(liters / 1000 * 2.0)
+    mock_client.get_invoices.assert_not_called()
+
+
+@pytest.mark.usefixtures("stored_session")
+@pytest.mark.parametrize(("price", "per_liter"), [(None, 0.5), (3.0, 0.003)])
+async def test_invoice_cost(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_entry: MockConfigEntry,
+    frozen_time: FrozenDateTimeFactory,
+    price: float | None,
+    per_liter: float,
+) -> None:
+    options: dict[str, Any] = {CONF_COST_MODE: COST_MODE_INVOICES}
+    if price is not None:
+        options[CONF_PRICE] = price
+    liters = await _setup_with_options(hass, mock_entry, mock_client, options)
+    # 61 EUR invoiced for 1 Sep - 1 Nov (122 L); the rest estimated.
+    expected = 61.0 + (liters - 122.0) * per_liter
+    assert await _last_cost(hass) == pytest.approx(expected)
+
+    # A new day published: only the new hours are added, invoices are not re-read.
+    _history(mock_client, NOW + timedelta(hours=1))
+    frozen_time.tick(timedelta(hours=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await async_wait_recording_done(hass)
+    assert await _last_cost(hass) == pytest.approx(expected + 2.0 * per_liter)
+    assert mock_client.get_invoices.call_count == 1
+
+
+@pytest.mark.usefixtures("stored_session")
+async def test_new_invoice_recalculates_cost(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_entry: MockConfigEntry,
+    frozen_time: FrozenDateTimeFactory,
+) -> None:
+    liters = await _setup_with_options(
+        hass, mock_entry, mock_client, {CONF_COST_MODE: COST_MODE_INVOICES}
+    )
+    assert await _last_cost(hass) == pytest.approx(61.0 + (liters - 122.0) * 0.5)
+
+    # A day later the invoice of 1 Nov - 15 Dec (44 days, 88 L) is available.
+    mock_client.get_billed_readings.return_value = [
+        *BILLED,
+        BilledReading(
+            read_on=date(2026, 12, 15),
+            period="2026/7",
+            consumption_m3=0.088,
+            meter_reading_m3=400.21,
+            reading_type="Real",
+            remarks=None,
+        ),
+    ]
+    mock_client.get_invoices.return_value = [
+        *INVOICES,
+        Invoice(
+            number="F2",
+            concept="2026 7º Bimestre",
+            billing_period="2026/7",
+            issued_on=date(2026, 12, 18),
+            amount_eur=10.0,
+            status="Pendiente",
+        ),
+    ]
+    frozen_time.tick(timedelta(hours=25))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await async_wait_recording_done(hass)
+    total = float((await _last_stat(hass))["sum"])
+    expected = 61.0 + 10.0 + (total - 122.0 - 88.0) / 1000 * (10.0 / 0.088)
+    assert await _last_cost(hass) == pytest.approx(expected)
+
+
+@pytest.mark.usefixtures("stored_session")
+async def test_cost_option_change_rebuilds(
+    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
+) -> None:
+    liters = await _setup_with_options(
+        hass, mock_entry, mock_client, {CONF_COST_MODE: COST_MODE_FIXED, CONF_PRICE: 2.0}
+    )
+    hass.config_entries.async_update_entry(
+        mock_entry, options={CONF_COST_MODE: COST_MODE_FIXED, CONF_PRICE: 4.0}
+    )
+    await hass.config_entries.async_reload(mock_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await async_wait_recording_done(hass)
+    assert await _last_cost(hass) == pytest.approx(liters / 1000 * 4.0)
+
+
+@pytest.mark.usefixtures("stored_session")
+async def test_cost_enabled_after_history(
+    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
+) -> None:
+    _history(mock_client, NOW - timedelta(days=1))
+    await _setup(hass, mock_entry)
+    liters = float((await _last_stat(hass))["sum"])
+    assert await _last_cost(hass) is None
+    hass.config_entries.async_update_entry(
+        mock_entry, options={CONF_COST_MODE: COST_MODE_FIXED, CONF_PRICE: 1.0}
+    )
+    await hass.config_entries.async_reload(mock_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await async_wait_recording_done(hass)
+    assert await _last_cost(hass) == pytest.approx(liters / 1000)
+
+
+@pytest.mark.usefixtures("stored_session")
+async def test_invoice_errors(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_entry: MockConfigEntry,
+    frozen_time: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    mock_client.get_invoices.side_effect = AguasGoRequestError(["no disponible"])
+    liters = await _setup_with_options(
+        hass, mock_entry, mock_client, {CONF_COST_MODE: COST_MODE_INVOICES}
+    )
+    assert liters > 0
+    assert mock_entry.state is ConfigEntryState.LOADED
+    assert await _last_cost(hass) is None
+    assert "Could not read the invoices" in caplog.text
+
+    # Next day the invoices are available again.
+    mock_client.get_invoices.side_effect = None
+    frozen_time.tick(timedelta(hours=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await async_wait_recording_done(hass)
+    assert await _last_cost(hass) is not None
+
+    # Later failures keep the last known invoices.
+    mock_client.get_invoices.side_effect = AguasGoConnectionError("down")
+    before = await _last_cost(hass)
+    frozen_time.tick(timedelta(hours=25))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await async_wait_recording_done(hass)
+    assert await _last_cost(hass) == pytest.approx(before)
+
+    # An expired session still triggers reauthentication.
+    mock_client.get_invoices.side_effect = AguasGoSessionExpiredError("expired")
+    frozen_time.tick(timedelta(hours=25))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    flows = hass.config_entries.flow.async_progress()
+    assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]

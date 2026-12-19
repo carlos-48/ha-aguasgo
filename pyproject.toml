@@ -1,6 +1,6 @@
 [project]
 name = "ha-aguasgo"
-version = "2026.12.1"
+version = "2026.12.2"
 description = "Home Assistant integration for Global Omnium water consumption."
 readme = "README.md"
 license = "MIT"
@@ -9,7 +9,7 @@ dependencies = []
 
 [dependency-groups]
 dev = [
-    "aguasgo-py==2026.12.0",
+    "aguasgo-py==2026.12.1",
     "mypy>=1.15",
     "pre-commit>=4.0",
     "pytest-homeassistant-custom-component==0.13.375",

@@ -58,6 +58,8 @@ water meter, Spain.*
   instalación (en cuentas reales llega a varios años atrás), para comparar con
   años anteriores.
 - **Lectura del contador** (m³) y **hora de la última lectura publicada**.
+- **Coste del agua** opcional para el panel de Energía: precio fijo por m³ o
+  importe real de tus facturas, con todo el histórico.
 - **Consumo nocturno continuo**: sensor binario que se activa cuando la web avisa
   de consumo continuo por la noche (posible fuga).
 - Login en dos pasos (contraseña + código por e-mail), reautenticación y cambio
@@ -108,9 +110,12 @@ todo el histórico disponible. Para añadirla:
 3. En *Consumo de agua* elige **Consumo de agua &lt;contrato&gt;** (por ejemplo
    *Consumo de agua 01234567/001*). El nombre sigue el idioma de Home Assistant:
    *Water consumption …* en inglés, *Consum d'aigua …* en catalán.
-4. Deja el coste en **No hacer seguimiento de costes**: Home Assistant no
-   permite un precio fijo ni un sensor de precio con estadísticas externas
-   (solo una estadística de coste, que esta versión aún no genera).
+4. Coste: si has activado el coste en la integración (ver
+   [Coste del agua](#coste-del-agua)), elige la opción de **estadística que
+   registra los costes totales** y selecciona **Coste del agua &lt;contrato&gt;**.
+   Si no, deja **No hacer seguimiento de costes**. No uses las opciones de
+   precio fijo o entidad de precio del panel: Home Assistant no las admite con
+   esta estadística.
 5. Guarda. Los datos aparecen en el panel en cuanto termina la importación; usa
    las vistas por día, semana, mes o año y el comparador con el periodo anterior
    para comparar con años anteriores.
@@ -126,6 +131,63 @@ Notas:
   (m³ con el sistema métrico).
 - Si antes usabas otra fuente para el agua (sensores propios, `utility_meter`,
   plantillas…), quítala del panel para no contar el consumo dos veces.
+
+## Coste del agua
+
+Por defecto la integración no calcula costes. Para activarlo ve a **Ajustes →
+Dispositivos y servicios → AguasGo → Configurar** y elige el **cálculo del
+coste**. La integración crea una estadística **Coste del agua &lt;contrato&gt;**
+(en euros, hora a hora y con todo el histórico) que se elige como coste de la
+fuente de agua en el panel de Energía (paso 4 de arriba). Al cambiar la opción
+se recalcula todo el histórico automáticamente.
+
+### Qué opción elegir
+
+| | Sin coste | Precio fijo por m³ | Importe real de las facturas |
+| --- | --- | --- | --- |
+| Qué muestra | Solo consumo | Litros × tu precio | Lo que realmente pagas |
+| Cuotas fijas e impuestos | — | Solo si los incluyes en el precio | Incluidos |
+| Coste de una hora sin consumo | — | 0 € | 0 € (las cuotas se reparten entre las horas con consumo) |
+| Total de cada bimestre | — | Aproximado | Igual que la factura |
+| Datos que lee de la web | — | Ninguno | Facturas y lecturas facturadas (una vez al día) |
+| Lo aún no facturado | — | — | Estimado y corregido al llegar la factura |
+
+- **Sin coste**: si solo te interesa el consumo.
+- **Precio fijo por m³**: si quieres ver cuánto cuesta cada litro que gastas
+  (por ejemplo para ver qué ahorras reduciendo el consumo). Usa el **precio
+  variable** de tu factura: los importes por m³ de agua, alcantarillado y canon,
+  con IVA. El coste mensual o anual que verás **no** será el de la factura,
+  porque faltan las cuotas fijas (de servicio, contador, etc.).
+- **Importe real de las facturas**: si quieres que el panel muestre **lo que
+  pagas de verdad**. Cada factura (con cuotas fijas e impuestos) se reparte
+  entre las horas de su bimestre en proporción al agua usada en cada hora, de
+  modo que cada bimestre suma exactamente su factura. Como en muchas facturas la
+  mayor parte son cuotas fijas, el coste por litro que se ve es alto (p. ej.
+  4–6 €/m³) aunque el precio del agua sea bajo; no lo uses para valorar ahorros
+  por litro.
+
+### Detalles del modo facturas
+
+- Los bimestres se delimitan con las fechas de las **lecturas facturadas** de la
+  web; cada factura se asigna a su bimestre (las rectificativas del mismo
+  bimestre se suman). Las facturas sin bimestre, como la de alta, se ignoran.
+- Las horas de un bimestre **aún sin factura** (el actual, o anteriores a la
+  primera factura disponible) se **estiman** con el campo *Precio por m³* si lo
+  rellenas, o, si lo dejas vacío, con el precio medio (importe / m³ facturados)
+  de la factura más cercana en el tiempo. Cuando llega la factura, el coste de
+  ese bimestre se **recalcula** solo con el importe real.
+- Las facturas se consultan una vez al día (los últimos 6 años que ofrece la
+  web); el consumo horario anterior a las facturas disponibles se estima.
+- Si la web no responde al pedir las facturas, el consumo se sigue
+  actualizando y el coste se completa en la siguiente consulta.
+
+### Si cambias o desactivas el coste
+
+- Al cambiar de modo o de precio, el coste de **todo** el histórico se
+  recalcula con la opción nueva.
+- Al pasar a *Sin coste*, la estadística de coste deja de actualizarse pero no
+  se borra; quítala del panel de Energía y, si quieres, bórrala en
+  **Herramientas para desarrolladores → Estadísticas**.
 
 ## Cómo funciona y limitaciones
 

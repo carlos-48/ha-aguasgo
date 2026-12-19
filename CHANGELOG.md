@@ -3,6 +3,24 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.2] - 2026-12-19
+
+### Added
+
+- Water cost for the Energy dashboard (options: no cost, fixed price per m³ or
+  real invoice amounts). The cost is imported hour by hour as the external
+  statistic "Coste del agua …" / "Water cost …" with the whole history, and is
+  recalculated when the option, the price or the invoices change.
+- With invoices, each invoice total (fixed fees and taxes included) is spread
+  over the hours of its billing period according to the water used; hours not
+  invoiced yet are estimated and corrected when the invoice arrives.
+
+### Changed
+
+- Requires aguasgo-py 2026.12.1 (invoices).
+- README: how to choose a cost option and how to add the cost to the Energy
+  dashboard; list of supported companies.
+
 ## [2026.12.1] - 2026-12-19
 
 ### Changed

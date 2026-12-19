@@ -10,9 +10,11 @@ from unittest.mock import MagicMock, patch
 import pytest
 from aguasgo import (
     AguasGoClient,
+    BilledReading,
     Contract,
     HourlyConsumption,
     HourlyReading,
+    Invoice,
     OtpChallenge,
     SessionState,
 )
@@ -72,6 +74,38 @@ def hourly(start: date, end: date, *, until: datetime | None = None) -> HourlyCo
 
 HISTORY_START = date(2026, 9, 1)
 
+BILLED = [
+    BilledReading(
+        read_on=date(2026, 9, 1),
+        period="2026/5",
+        consumption_m3=0.2,
+        meter_reading_m3=400.0,
+        reading_type="Real",
+        remarks=None,
+    ),
+    BilledReading(
+        read_on=date(2026, 11, 1),
+        period="2026/6",
+        consumption_m3=0.122,
+        meter_reading_m3=400.122,
+        reading_type="Real",
+        remarks=None,
+    ),
+]
+"""Billed readings: one invoiced period from 1 September to 1 November (61 days)."""
+
+INVOICES = [
+    Invoice(
+        number="F1",
+        concept="2026 6º Bimestre",
+        billing_period="2026/6",
+        issued_on=date(2026, 11, 4),
+        amount_eur=61.0,
+        status="Pagado",
+    )
+]
+"""61 € for 61 days of 2 L/day: 0.5 € per litre in that period (500 €/m³)."""
+
 
 def serve_history(published_until: datetime | None) -> Callable[[date, date], HourlyConsumption]:
     """Serve readings from HISTORY_START up to ``published_until`` (like the site)."""
@@ -105,6 +139,8 @@ def mock_client() -> Generator[MagicMock]:
     client.export_session.return_value = SESSION
     client.is_authenticated = True
     client.get_hourly_consumption.side_effect = serve_history(None)
+    client.get_billed_readings.return_value = BILLED
+    client.get_invoices.return_value = INVOICES
     with (
         patch("custom_components.aguasgo.config_flow.async_create_client", return_value=client),
         patch("custom_components.aguasgo.async_create_client", return_value=client),

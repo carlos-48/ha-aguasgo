@@ -90,5 +90,33 @@
     "update_failed": {
       "message": "Error al comunicar con la web de la compañía de agua: {error}"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Coste del agua",
+        "description": "Elige cómo calcular el coste para el panel de Energía. Home Assistant no permite poner un precio a esta estadística, así que la integración crea una estadística de coste aparte («Coste del agua …») que debes elegir como coste en la fuente de agua del panel.",
+        "data": {
+          "cost_mode": "Cálculo del coste",
+          "price": "Precio por m³"
+        },
+        "data_description": {
+          "cost_mode": "Con facturas, el importe de cada factura (cuotas fijas e impuestos incluidos) se reparte entre las horas de su bimestre según lo consumido; lo aún no facturado se estima y se corrige al llegar la factura.",
+          "price": "Obligatorio con precio fijo. Con facturas, se usa para estimar lo aún no facturado (vacío: precio medio de la factura más cercana)."
+        }
+      }
+    },
+    "error": {
+      "price_required": "Indica un precio mayor que cero."
+    }
+  },
+  "selector": {
+    "cost_mode": {
+      "options": {
+        "none": "Sin coste",
+        "fixed": "Precio fijo por m³",
+        "invoices": "Importe real de las facturas"
+      }
+    }
   }
 }

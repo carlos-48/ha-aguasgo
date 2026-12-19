@@ -9,7 +9,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 
 from .const import CONF_SITE, DOMAIN
 from .coordinator import AguasGoConfigEntry, AguasGoCoordinator
-from .helpers import SessionStore, async_create_client
+from .helpers import CostStore, SessionStore, async_create_client
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -26,7 +26,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AguasGoConfigEntry) -> b
     if (session_state := await store.async_load()) is None:
         raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="session_expired")
     client = async_create_client(hass, entry.data[CONF_SITE], session_state)
-    coordinator = AguasGoCoordinator(hass, entry, client, store)
+    coordinator = AguasGoCoordinator(hass, entry, client, store, CostStore(hass, entry.unique_id))
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -42,3 +42,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Forget the stored session when the entry is deleted."""
     if entry.unique_id is not None:
         await SessionStore(hass, entry.unique_id).async_remove()
+        await CostStore(hass, entry.unique_id).async_remove()

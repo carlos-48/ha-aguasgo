@@ -23,9 +23,30 @@ from aguasgo import (
 )
 from aguasgo.const import LOCAL_TZ
 
-from .const import CONF_SITE, DATA_REFRESH_INTERVAL, DOMAIN, KEEPALIVE_INTERVAL, RECENT_DAYS
+from .const import (
+    CONF_COST_MODE,
+    CONF_PRICE,
+    CONF_SITE,
+    COST_MODE_FIXED,
+    COST_MODE_INVOICES,
+    COST_MODE_NONE,
+    DATA_REFRESH_INTERVAL,
+    DOMAIN,
+    KEEPALIVE_INTERVAL,
+    RECENT_DAYS,
+    TARIFF_REFRESH_INTERVAL,
+)
+from .cost import (
+    Tariff,
+    build_cost_statistics,
+    cost_metadata,
+    cost_statistic_id,
+    hourly_costs,
+    invoiced_periods,
+)
 from .statistics import (
     async_backfill_readings,
+    async_get_hourly_values,
     async_get_last_statistic,
     async_import,
     build_statistics,
@@ -34,9 +55,11 @@ from .statistics import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from homeassistant.core import HomeAssistant
 
-    from .helpers import SessionStore
+    from .helpers import CostStore, SessionStore
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -71,6 +94,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         config_entry: AguasGoConfigEntry,
         client: AguasGoClient,
         session_store: SessionStore,
+        cost_store: CostStore,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
@@ -85,8 +109,13 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         self.site_id: str = config_entry.data[CONF_SITE]
         self.site = get_site(self.site_id)
         self._session_store = session_store
+        self._cost_store = cost_store
         self._contract_lock = asyncio.Lock()
         self._backfills: dict[str, asyncio.Task[None]] = {}
+        self.cost_mode: str = config_entry.options.get(CONF_COST_MODE, COST_MODE_NONE)
+        price = config_entry.options.get(CONF_PRICE)
+        self.price: float | None = float(price) if price is not None else None
+        self._tariffs: dict[str, tuple[Tariff, datetime]] = {}
 
     async def _async_update_data(self) -> AguasGoData:
         """Keep the session alive and, when due, refresh consumption data."""
@@ -173,6 +202,92 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         )
         if rows:
             _LOGGER.debug("Imported %d new hours for contract %s", len(rows), stat_id)
+        if (tariff := await self._async_tariff(contract)) is not None:
+            await self._async_sync_cost(contract, tariff, readings, last_start)
+
+    # Cost ---------------------------------------------------------------------------
+
+    async def _async_tariff(self, contract: Contract) -> Tariff | None:
+        """Return the tariff of a contract (call with the contract selected)."""
+        if self.cost_mode == COST_MODE_FIXED and self.price is not None:
+            return Tariff(mode=COST_MODE_FIXED, price=self.price)
+        if self.cost_mode != COST_MODE_INVOICES:
+            return None
+        cached = self._tariffs.get(contract.reference)
+        now = dt_util.utcnow()
+        if cached is not None and now - cached[1] < TARIFF_REFRESH_INTERVAL:
+            return cached[0]
+        today = dt_util.now(LOCAL_TZ).date()
+        try:
+            billed = await self.client.get_billed_readings(today - timedelta(days=5 * 366), today)
+            invoices = await self.client.get_invoices(today - timedelta(days=6 * 366), today)
+        except AguasGoAuthError:
+            raise
+        except AguasGoError as err:
+            _LOGGER.warning("Could not read the invoices, the cost will be updated later: %s", err)
+            return cached[0] if cached is not None else None
+        tariff = Tariff(
+            mode=COST_MODE_INVOICES,
+            price=self.price,
+            periods=invoiced_periods(billed, invoices),
+        )
+        self._tariffs[contract.reference] = (tariff, now)
+        return tariff
+
+    async def _async_sync_cost(
+        self,
+        contract: Contract,
+        tariff: Tariff,
+        readings: Sequence[HourlyReading],
+        consumption_last: datetime,
+    ) -> None:
+        """Import the cost of new hours, or recalculate all of it when needed."""
+        last = await async_get_last_statistic(
+            self.hass, cost_statistic_id(self.site_id, contract.reference)
+        )
+        stored = await self._cost_store.async_get(contract.reference)
+        if last is None or stored != tariff.signature or last[0] < consumption_last:
+            await self._async_rebuild_cost(contract, tariff, readings)
+            return
+        last_start, last_sum = last
+        new = [(r.start, r.consumption_liters) for r in readings if r.start > last_start]
+        if any(tariff.period_index(start) is not None for start, _ in new):
+            await self._async_rebuild_cost(contract, tariff, readings)
+            return
+        async_import(
+            self.hass,
+            cost_metadata(self.site_id, contract.reference, self.hass.config.language),
+            build_cost_statistics(hourly_costs(new, tariff), last_sum),
+        )
+
+    async def _async_rebuild_cost(
+        self, contract: Contract, tariff: Tariff, readings: Sequence[HourlyReading]
+    ) -> None:
+        """Recalculate the cost of the whole imported history."""
+        hours = await async_get_hourly_values(
+            self.hass, statistic_id(self.site_id, contract.reference)
+        )
+        # Hours imported in this cycle may not be in the database yet.
+        known = hours[-1][0] if hours else None
+        hours.extend(
+            (r.start, r.consumption_liters)
+            for r in sorted(readings, key=lambda r: r.start)
+            if known is None or r.start > known
+        )
+        self._async_import_cost(contract, tariff, hours)
+        await self._cost_store.async_set(contract.reference, tariff.signature)
+        _LOGGER.debug("Recalculated the water cost of %d hours", len(hours))
+
+    def _async_import_cost(
+        self, contract: Contract, tariff: Tariff, hours: Sequence[tuple[datetime, float]]
+    ) -> None:
+        async_import(
+            self.hass,
+            cost_metadata(self.site_id, contract.reference, self.hass.config.language),
+            build_cost_statistics(hourly_costs(hours, tariff), 0.0),
+        )
+
+    # History ------------------------------------------------------------------------
 
     def _async_start_backfill(self, contract: Contract, *, multiple: bool) -> None:
         task = self._backfills.get(contract.reference)
@@ -192,6 +307,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
                 if multiple:
                     await self.client.select_contract(contract)
                 readings = await async_backfill_readings(self.client, dt_util.now(LOCAL_TZ).date())
+                tariff = await self._async_tariff(contract)
         except AguasGoError as err:
             _LOGGER.warning("History import interrupted, it will be retried: %s", err)
             return
@@ -202,6 +318,10 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             rows,
         )
         _LOGGER.info("Imported %d hours of water consumption history", len(rows))
+        if tariff is not None:
+            hours = sorted((r.start, r.consumption_liters) for r in readings)
+            self._async_import_cost(contract, tariff, hours)
+            await self._cost_store.async_set(contract.reference, tariff.signature)
 
     @property
     def backfill_running(self) -> bool:

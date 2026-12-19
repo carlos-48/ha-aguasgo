@@ -21,7 +21,15 @@ from homeassistant.config_entries import SOURCE_USER, ConfigFlowResult
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.aguasgo.const import CONF_CODE, CONF_SITE, DOMAIN
+from custom_components.aguasgo.const import (
+    CONF_CODE,
+    CONF_COST_MODE,
+    CONF_PRICE,
+    CONF_SITE,
+    COST_MODE_FIXED,
+    COST_MODE_INVOICES,
+    DOMAIN,
+)
 from custom_components.aguasgo.helpers import session_store_key
 
 from .conftest import EMAIL, ENTRY_DATA, PASSWORD, SESSION, SITE, UNIQUE_ID
@@ -206,3 +214,28 @@ async def test_reconfigure(
     assert result["reason"] == "reconfigure_successful"
     assert mock_entry.data[CONF_PASSWORD] == "other"
     assert mock_client.login.await_args is not None
+
+
+async def test_options_flow(hass: HomeAssistant, mock_entry: MockConfigEntry) -> None:
+    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_COST_MODE: COST_MODE_FIXED}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {CONF_PRICE: "price_required"}
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_COST_MODE: COST_MODE_FIXED, CONF_PRICE: 1.2181}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_entry.options == {CONF_COST_MODE: COST_MODE_FIXED, CONF_PRICE: 1.2181}
+
+    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_COST_MODE: COST_MODE_INVOICES}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_entry.options == {CONF_COST_MODE: COST_MODE_INVOICES}

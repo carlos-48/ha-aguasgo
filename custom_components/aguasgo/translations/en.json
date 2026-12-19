@@ -90,5 +90,33 @@
     "update_failed": {
       "message": "Error communicating with the water company website: {error}"
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Water cost",
+        "description": "Choose how the cost for the Energy dashboard is calculated. Home Assistant does not allow a price on this statistic, so the integration creates a separate cost statistic ('Water cost …') that you select as the cost of the water source in the dashboard.",
+        "data": {
+          "cost_mode": "Cost calculation",
+          "price": "Price per m³"
+        },
+        "data_description": {
+          "cost_mode": "With invoices, each invoice total (fixed fees and taxes included) is spread over the hours of its billing period according to the water used; what is not invoiced yet is estimated and corrected when the invoice arrives.",
+          "price": "Required for a fixed price. With invoices, used to estimate what is not invoiced yet (empty: average price of the closest invoice)."
+        }
+      }
+    },
+    "error": {
+      "price_required": "Enter a price greater than zero."
+    }
+  },
+  "selector": {
+    "cost_mode": {
+      "options": {
+        "none": "No cost",
+        "fixed": "Fixed price per m³",
+        "invoices": "Real invoice amounts"
+      }
+    }
   }
 }

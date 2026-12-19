@@ -9,11 +9,17 @@ import probatio
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
     SOURCE_RECONFIGURE,
+    ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
+    OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.core import callback
 from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
@@ -38,7 +44,16 @@ from aguasgo import (
     get_site,
 )
 
-from .const import CONF_CODE, CONF_SITE, DOMAIN
+from .const import (
+    CONF_CODE,
+    CONF_COST_MODE,
+    CONF_PRICE,
+    CONF_SITE,
+    COST_MODE_FIXED,
+    COST_MODE_NONE,
+    COST_MODES,
+    DOMAIN,
+)
 from .helpers import SessionStore, async_create_client, build_unique_id
 
 if TYPE_CHECKING:
@@ -73,6 +88,22 @@ CODE_SCHEMA = probatio.Schema(
         )
     }
 )
+OPTIONS_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_COST_MODE, default=COST_MODE_NONE): SelectSelector(
+            SelectSelectorConfig(
+                options=list(COST_MODES),
+                mode=SelectSelectorMode.LIST,
+                translation_key=CONF_COST_MODE,
+            )
+        ),
+        probatio.Optional(CONF_PRICE): NumberSelector(
+            NumberSelectorConfig(
+                min=0, max=100, step="any", mode=NumberSelectorMode.BOX, unit_of_measurement="€/m³"
+            )
+        ),
+    }
+)
 
 
 _ERROR_KEYS: tuple[tuple[type[AguasGoError], str], ...] = (
@@ -99,6 +130,12 @@ class AguasGoConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
     MINOR_VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> AguasGoOptionsFlow:  # noqa: ARG004
+        """Return the options flow (water cost)."""
+        return AguasGoOptionsFlow()
 
     def __init__(self) -> None:
         """Initialize the flow."""
@@ -221,4 +258,29 @@ class AguasGoConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_update_reload_and_abort(self._get_reconfigure_entry(), data=data)
         return self.async_create_entry(
             title=f"{get_site(self._site_id).name} ({self._email})", data=data
+        )
+
+
+class AguasGoOptionsFlow(OptionsFlowWithReload):
+    """Choose how the water cost is calculated."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Show the cost options."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            mode = user_input[CONF_COST_MODE]
+            price = user_input.get(CONF_PRICE)
+            if mode == COST_MODE_FIXED and not price:
+                errors[CONF_PRICE] = "price_required"
+            else:
+                options: dict[str, Any] = {CONF_COST_MODE: mode}
+                if price:
+                    options[CONF_PRICE] = float(price)
+                return self.async_create_entry(data=options)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(
+                OPTIONS_SCHEMA, user_input or dict(self.config_entry.options)
+            ),
+            errors=errors,
         )

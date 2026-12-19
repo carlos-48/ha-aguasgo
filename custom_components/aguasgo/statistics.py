@@ -16,6 +16,7 @@ from homeassistant.components.recorder.models import (
 from homeassistant.components.recorder.statistics import (
     async_add_external_statistics,
     get_last_statistics,
+    statistics_during_period,
 )
 from homeassistant.const import UnitOfVolume
 from homeassistant.helpers.recorder import get_instance
@@ -80,6 +81,28 @@ async def async_get_last_statistic(
         return None
     row = rows[0]
     return dt_util.utc_from_timestamp(row["start"]), float(row.get("sum") or 0.0)
+
+
+async def async_get_hourly_values(
+    hass: HomeAssistant, stat_id: str
+) -> list[tuple[datetime, float]]:
+    """Return every imported hour of a statistic as ``(start, state)``, oldest first."""
+    result = await get_instance(hass).async_add_executor_job(
+        partial(
+            statistics_during_period,
+            hass,
+            datetime.combine(_EARLIEST, datetime.min.time(), dt_util.UTC),
+            None,
+            {stat_id},
+            "hour",
+            None,
+            {"state"},
+        )
+    )
+    return [
+        (dt_util.utc_from_timestamp(row["start"]), float(row.get("state") or 0.0))
+        for row in result.get(stat_id, [])
+    ]
 
 
 def build_statistics(

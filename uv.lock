@@ -27,16 +27,16 @@ wheels = [
 
 [[package]]
 name = "aguasgo-py"
-version = "2026.12.0"
+version = "2026.12.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
     { name = "tzdata", marker = "sys_platform == 'win32'" },
     { name = "yarl" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/b0/c6/bdc4e0e1998f8b0e5ad0b774c7f1386455df5631a3adcc9061927368580f/aguasgo_py-2026.12.0.tar.gz", hash = "sha256:cf3ef6e5331f8f3752865d635d5113d7f264938262ed7e93c3474cc9c473192e", size = 28429, upload-time = "2026-12-19T09:54:27.94Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/26/3f/05c7dba52785d29c53a60343c0765139a3f291687e0dfca3c50ab8f28682/aguasgo_py-2026.12.1.tar.gz", hash = "sha256:6b39c74f8500a9ed0939a65db4053376e79d00e77fad049e6900b2f950cac878", size = 31229, upload-time = "2026-12-19T17:48:26.313Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/14/d7/6814c1b0209027e63266f55f953b5fa1234131bbe10c1953a8bcd2ef69a2/aguasgo_py-2026.12.0-py3-none-any.whl", hash = "sha256:6410f002e42975cdbbb8a5c2d3731f43d74a2423c76fd2e05f0421d98dc7a180", size = 21764, upload-time = "2026-12-19T09:54:26.703Z" },
+    { url = "https://files.pythonhosted.org/packages/8e/30/60dcec489c97f83fefbe6fdcb1859bec6f5e6008966b0e1ef097c73f0611/aguasgo_py-2026.12.1-py3-none-any.whl", hash = "sha256:c6fa1bb4e69419e94c8ad155cb67db39ffe40fef3f20867b665169f74530a9bc", size = 23289, upload-time = "2026-12-19T17:48:25.269Z" },
 ]
 
 [[package]]
@@ -1225,7 +1225,7 @@ wheels = [
 
 [[package]]
 name = "ha-aguasgo"
-version = "2026.12.1"
+version = "2026.12.2"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -1241,7 +1241,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "aguasgo-py", specifier = "==2026.12.0" },
+    { name = "aguasgo-py", specifier = "==2026.12.1" },
     { name = "mypy", specifier = ">=1.15" },
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pytest-homeassistant-custom-component", specifier = "==0.13.375" },
