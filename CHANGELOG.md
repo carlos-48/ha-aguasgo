@@ -3,6 +3,19 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.1] - 2026-12-19
+
+### Changed
+
+- The consumption statistic is named in the Home Assistant language (Spanish:
+  "Consumo de agua …", Catalan and English also supported). Existing statistics
+  are renamed on the next update; history is kept.
+
+### Security
+
+- Test environment: Pillow forced to 13.0.0+ (advisories in the version pinned by
+  the Home Assistant test package). Nothing shipped to users changes.
+
 ## [2026.12.0] - 2026-12-19
 
 ### Added

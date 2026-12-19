@@ -1,6 +1,6 @@
 [project]
 name = "ha-aguasgo"
-version = "2026.12.0"
+version = "2026.12.1"
 description = "Home Assistant integration for Global Omnium water consumption."
 readme = "README.md"
 license = "MIT"
@@ -18,6 +18,9 @@ dev = [
 
 [tool.uv]
 package = false
+# Test-only environment: homeassistant 2026.10.4 (pulled in by
+# pytest-homeassistant-custom-component) pins a Pillow with known advisories.
+override-dependencies = ["pillow>=13.0.0"]
 
 [tool.ruff]
 target-version = "py314"

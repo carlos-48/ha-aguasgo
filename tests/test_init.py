@@ -17,7 +17,7 @@ from aguasgo import (
     HourlyConsumption,
 )
 from aguasgo.const import LOCAL_TZ
-from homeassistant.components.recorder.statistics import get_last_statistics
+from homeassistant.components.recorder.statistics import get_last_statistics, get_metadata
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON
 from pytest_homeassistant_custom_component.common import (
@@ -34,6 +34,7 @@ from custom_components.aguasgo.helpers import session_store_key
 from custom_components.aguasgo.statistics import (
     async_backfill_readings,
     statistic_id,
+    statistic_name,
 )
 
 from .conftest import (
@@ -328,3 +329,43 @@ async def test_backfill_walk(hass: HomeAssistant) -> None:
 
 async def test_domain_constant() -> None:
     assert DOMAIN == "aguasgo"
+
+
+async def _stat_name(hass: HomeAssistant) -> str:
+    meta = await get_instance(hass).async_add_executor_job(
+        partial(get_metadata, hass, statistic_ids={STAT_ID})
+    )
+    return str(meta[STAT_ID][1]["name"])
+
+
+@pytest.mark.usefixtures("stored_session")
+async def test_statistic_name_follows_language(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_entry: MockConfigEntry,
+    frozen_time: FrozenDateTimeFactory,
+) -> None:
+    _history(mock_client, NOW - timedelta(days=1))
+    await _setup(hass, mock_entry)
+    assert await _stat_name(hass) == f"Water consumption {REFERENCE}"
+
+    # No new readings: the metadata (name) is still refreshed.
+    hass.config.language = "es"
+    frozen_time.tick(timedelta(hours=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await async_wait_recording_done(hass)
+    assert await _stat_name(hass) == f"Consumo de agua {REFERENCE}"
+
+
+@pytest.mark.parametrize(
+    ("language", "name"),
+    [
+        ("es", "Consumo de agua 1/2"),
+        ("ca", "Consum d'aigua 1/2"),
+        ("en-GB", "Water consumption 1/2"),
+        ("de", "Water consumption 1/2"),
+    ],
+)
+def test_statistic_name(language: str, name: str) -> None:
+    assert statistic_name("1/2", language) == name

@@ -166,7 +166,11 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
                 await self.client.get_hourly_consumption(first_day, dt_util.now(LOCAL_TZ).date())
             ).readings
         rows = build_statistics(readings, last_start, last_sum)
-        async_import(self.hass, statistic_metadata(self.site_id, contract.reference), rows)
+        async_import(
+            self.hass,
+            statistic_metadata(self.site_id, contract.reference, self.hass.config.language),
+            rows,
+        )
         if rows:
             _LOGGER.debug("Imported %d new hours for contract %s", len(rows), stat_id)
 
@@ -192,7 +196,11 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             _LOGGER.warning("History import interrupted, it will be retried: %s", err)
             return
         rows = build_statistics(readings, None, 0.0)
-        async_import(self.hass, statistic_metadata(self.site_id, contract.reference), rows)
+        async_import(
+            self.hass,
+            statistic_metadata(self.site_id, contract.reference, self.hass.config.language),
+            rows,
+        )
         _LOGGER.info("Imported %d hours of water consumption history", len(rows))
 
     @property

@@ -43,12 +43,25 @@ def statistic_id(site_id: str, reference: str) -> str:
     return f"{DOMAIN}:{slug}_consumption"
 
 
-def statistic_metadata(site_id: str, reference: str) -> StatisticMetaData:
+_NAMES: dict[str, str] = {
+    "ca": "Consum d'aigua {reference}",
+    "en": "Water consumption {reference}",
+    "es": "Consumo de agua {reference}",
+}
+
+
+def statistic_name(reference: str, language: str) -> str:
+    """Return the statistic name in the Home Assistant language (English fallback)."""
+    template = _NAMES.get(language.split("-", maxsplit=1)[0].lower(), _NAMES["en"])
+    return template.format(reference=reference)
+
+
+def statistic_metadata(site_id: str, reference: str, language: str) -> StatisticMetaData:
     """Return the metadata of a contract's consumption statistic."""
     return StatisticMetaData(
         mean_type=StatisticMeanType.NONE,
         has_sum=True,
-        name=f"Water consumption {reference}",
+        name=statistic_name(reference, language),
         source=DOMAIN,
         statistic_id=statistic_id(site_id, reference),
         unit_class=VolumeConverter.UNIT_CLASS,
@@ -112,6 +125,9 @@ async def async_backfill_readings(client: AguasGoClient, until: date) -> list[Ho
 def async_import(
     hass: HomeAssistant, metadata: StatisticMetaData, rows: list[StatisticData]
 ) -> None:
-    """Queue statistic rows for import."""
-    if rows:
-        async_add_external_statistics(hass, metadata, rows)
+    """Queue statistic rows for import.
+
+    Called even without rows so that metadata changes (such as the name after a
+    language change or an update) reach the recorder.
+    """
+    async_add_external_statistics(hass, metadata, rows)
