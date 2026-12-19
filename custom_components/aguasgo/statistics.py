@@ -1,0 +1,117 @@
+"""Import of hourly water consumption into long-term statistics."""
+
+from __future__ import annotations
+
+import logging
+import re
+from datetime import date, datetime, timedelta
+from functools import partial
+from typing import TYPE_CHECKING
+
+from homeassistant.components.recorder.models import (
+    StatisticData,
+    StatisticMeanType,
+    StatisticMetaData,
+)
+from homeassistant.components.recorder.statistics import (
+    async_add_external_statistics,
+    get_last_statistics,
+)
+from homeassistant.const import UnitOfVolume
+from homeassistant.helpers.recorder import get_instance
+from homeassistant.util import dt as dt_util
+from homeassistant.util.unit_conversion import VolumeConverter
+
+from aguasgo import AguasGoClient, AguasGoRequestError, HourlyReading
+
+from .const import BACKFILL_STOP_EMPTY_WINDOWS, DOMAIN
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+
+    from homeassistant.core import HomeAssistant
+
+_LOGGER = logging.getLogger(__name__)
+
+_WINDOW_DAYS = 13  # the client adds one day per window (site limit: 15 days)
+_EARLIEST = date(2010, 1, 1)
+
+
+def statistic_id(site_id: str, reference: str) -> str:
+    """Return the external statistic ID of a contract's consumption."""
+    slug = re.sub(r"[^a-z0-9]+", "_", f"{site_id}_{reference}".lower()).strip("_")
+    return f"{DOMAIN}:{slug}_consumption"
+
+
+def statistic_metadata(site_id: str, reference: str) -> StatisticMetaData:
+    """Return the metadata of a contract's consumption statistic."""
+    return StatisticMetaData(
+        mean_type=StatisticMeanType.NONE,
+        has_sum=True,
+        name=f"Water consumption {reference}",
+        source=DOMAIN,
+        statistic_id=statistic_id(site_id, reference),
+        unit_class=VolumeConverter.UNIT_CLASS,
+        unit_of_measurement=UnitOfVolume.LITERS,
+    )
+
+
+async def async_get_last_statistic(
+    hass: HomeAssistant, stat_id: str
+) -> tuple[datetime, float] | None:
+    """Return the start and sum of the newest imported hour, if any."""
+    last = await get_instance(hass).async_add_executor_job(
+        partial(get_last_statistics, hass, 1, stat_id, convert_units=True, types={"sum"})
+    )
+    if not (rows := last.get(stat_id)):
+        return None
+    row = rows[0]
+    return dt_util.utc_from_timestamp(row["start"]), float(row.get("sum") or 0.0)
+
+
+def build_statistics(
+    readings: Iterable[HourlyReading], after: datetime | None, start_sum: float
+) -> list[StatisticData]:
+    """Turn readings newer than ``after`` into cumulative statistic rows."""
+    rows: list[StatisticData] = []
+    total = start_sum
+    for reading in sorted(readings, key=lambda r: r.start):
+        if after is not None and reading.start <= after:
+            continue
+        total += reading.consumption_liters
+        rows.append(StatisticData(start=reading.start, state=reading.consumption_liters, sum=total))
+    return rows
+
+
+async def async_backfill_readings(client: AguasGoClient, until: date) -> list[HourlyReading]:
+    """Collect all available hourly history up to ``until``, going backwards.
+
+    History may contain long gaps, so the walk only stops after
+    ``BACKFILL_STOP_EMPTY_WINDOWS`` consecutive windows without data.
+    """
+    readings: list[HourlyReading] = []
+    empty = 0
+    window_end = until
+    while empty < BACKFILL_STOP_EMPTY_WINDOWS and window_end >= _EARLIEST:
+        window_start = window_end - timedelta(days=_WINDOW_DAYS - 1)
+        try:
+            result = await client.get_hourly_consumption(window_start, window_end)
+        except AguasGoRequestError as err:
+            _LOGGER.debug("History backfill stopped at %s: %s", window_start, err)
+            break
+        if result.readings:
+            readings.extend(result.readings)
+            empty = 0
+        else:
+            empty += 1
+        window_end = window_start - timedelta(days=1)
+    _LOGGER.debug("History backfill collected %d hourly readings", len(readings))
+    return readings
+
+
+def async_import(
+    hass: HomeAssistant, metadata: StatisticMetaData, rows: list[StatisticData]
+) -> None:
+    """Queue statistic rows for import."""
+    if rows:
+        async_add_external_statistics(hass, metadata, rows)

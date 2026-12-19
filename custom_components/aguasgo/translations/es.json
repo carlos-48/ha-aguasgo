@@ -1,0 +1,94 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Oficina Virtual de Global Omnium",
+        "description": "Elige la web en la que entras a tu Oficina Virtual del agua (en la ciudad de València es Emivasa). Después de este paso la web te enviará un código de verificación por e-mail.",
+        "data": {
+          "site": "Web de la compañía de agua",
+          "email": "E-mail",
+          "password": "Contraseña"
+        },
+        "data_description": {
+          "site": "Las cuentas son de una sola web: las credenciales de otra se rechazan.",
+          "email": "E-mail con el que entras en la Oficina Virtual.",
+          "password": "Contraseña de la Oficina Virtual."
+        }
+      },
+      "code": {
+        "title": "Código de verificación",
+        "description": "Introduce el código de 6 dígitos que la web acaba de enviar a {email}.",
+        "data": {
+          "code": "Código de verificación"
+        },
+        "data_description": {
+          "code": "Código recibido por e-mail. Caduca a los pocos minutos."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Volver a iniciar sesión",
+        "description": "La sesión de {email} en {site} ha caducado. Pulsa enviar para recibir un nuevo código por e-mail. Rellena la contraseña solo si la has cambiado.",
+        "data": {
+          "password": "Contraseña"
+        },
+        "data_description": {
+          "password": "Déjala vacía para mantener la guardada."
+        }
+      },
+      "reconfigure": {
+        "title": "Cambiar contraseña",
+        "description": "Actualiza la contraseña de {email} en {site}. Se enviará un nuevo código de verificación por e-mail.",
+        "data": {
+          "password": "Contraseña"
+        },
+        "data_description": {
+          "password": "Déjala vacía para mantener la guardada."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "E-mail o contraseña no válidos para esta web.",
+      "password_expired": "La web exige una contraseña nueva. Cámbiala en la web e introdúcela aquí.",
+      "terms_required": "La web exige aceptar nuevos términos y condiciones. Entra una vez en la web, acéptalos y vuelve a intentarlo.",
+      "invalid_code": "El código de verificación es incorrecto o ha caducado.",
+      "blocked": "La web está rechazando peticiones. Espera un rato y vuelve a intentarlo.",
+      "cannot_connect": "No se ha podido conectar con la web.",
+      "unknown": "Error inesperado."
+    },
+    "abort": {
+      "already_configured": "Esta cuenta ya está configurada.",
+      "reauth_successful": "Sesión iniciada de nuevo correctamente.",
+      "reconfigure_successful": "Contraseña actualizada correctamente.",
+      "no_contracts": "La cuenta no tiene contratos de suministro.",
+      "cannot_connect": "No se ha podido conectar con la web."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "meter_reading": {
+        "name": "Lectura del contador"
+      },
+      "last_reading": {
+        "name": "Última lectura publicada"
+      }
+    },
+    "binary_sensor": {
+      "night_consumption": {
+        "name": "Consumo nocturno continuo",
+        "state_attributes": {
+          "message": {
+            "name": "Mensaje"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "session_expired": {
+      "message": "La sesión en la web de la compañía de agua ha caducado; vuelve a iniciar sesión."
+    },
+    "update_failed": {
+      "message": "Error al comunicar con la web de la compañía de agua: {error}"
+    }
+  }
+}

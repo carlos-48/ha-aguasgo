@@ -1,0 +1,132 @@
+"""Fixtures for the AguasGo tests."""
+
+from __future__ import annotations
+
+import logging
+from datetime import UTC, date, datetime, timedelta
+from typing import TYPE_CHECKING, Any
+from unittest.mock import MagicMock, patch
+
+import pytest
+from aguasgo import (
+    AguasGoClient,
+    Contract,
+    HourlyConsumption,
+    HourlyReading,
+    OtpChallenge,
+    SessionState,
+)
+from aguasgo.const import LOCAL_TZ
+from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.aguasgo.const import CONF_SITE, DOMAIN
+from custom_components.aguasgo.helpers import build_unique_id, session_store_key
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Generator
+
+    from homeassistant.core import HomeAssistant
+
+EMAIL = "user@example.com"
+PASSWORD = "s3cret"
+SITE = "emivasa"
+REFERENCE = "12345678/001"
+UNIQUE_ID = build_unique_id(SITE, EMAIL)
+ENTRY_DATA = {CONF_SITE: SITE, CONF_EMAIL: EMAIL, CONF_PASSWORD: PASSWORD}
+
+CONTRACT = Contract(
+    reference=REFERENCE,
+    address="C/ FALSA 123",
+    town="VALÈNCIA",
+    status="Activo",
+    selection_code="CODE",
+)
+SESSION = SessionState(
+    base_url="https://www.emivasa.es",
+    cookies={"x_SessionId": "abc"},
+    authenticated_at=datetime(2026, 12, 19, 10, tzinfo=UTC),
+)
+CHALLENGE = OtpChallenge(
+    email=EMAIL, password=PASSWORD, login_use="INICIASESION_OTP", user_token="u", state="s"
+)
+
+
+def hourly(start: date, end: date, *, until: datetime | None = None) -> HourlyConsumption:
+    """Build hourly readings (2 L at 08:00 local, 0 otherwise) between local dates."""
+    readings: list[HourlyReading] = []
+    moment = datetime.combine(start, datetime.min.time(), LOCAL_TZ).astimezone(UTC)
+    stop = datetime.combine(end + timedelta(days=1), datetime.min.time(), LOCAL_TZ).astimezone(UTC)
+    if until is not None:
+        stop = min(stop, until)
+    meter = 400.0
+    while moment < stop:
+        liters = 2.0 if moment.astimezone(LOCAL_TZ).hour == 8 else 0.0
+        readings.append(
+            HourlyReading(start=moment, consumption_liters=liters, meter_reading_m3=meter)
+        )
+        meter += liters / 1000
+        moment += timedelta(hours=1)
+    return HourlyConsumption(readings=tuple(readings), alarms=())
+
+
+HISTORY_START = date(2026, 9, 1)
+
+
+def serve_history(published_until: datetime | None) -> Callable[[date, date], HourlyConsumption]:
+    """Serve readings from HISTORY_START up to ``published_until`` (like the site)."""
+
+    def serve(start: date, end: date) -> HourlyConsumption:
+        if end < HISTORY_START:
+            return HourlyConsumption(readings=())
+        return hourly(max(start, HISTORY_START), end, until=published_until)
+
+    return serve
+
+
+@pytest.fixture(autouse=True)
+def quiet_sql_logs() -> None:
+    """Keep the recorder's SQL echo out of the test output."""
+    logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
+
+
+@pytest.fixture(autouse=True)
+def auto_enable_custom_integrations(recorder_mock: Any, enable_custom_integrations: Any) -> None:
+    """Enable custom integrations; the recorder must start before ``hass``."""
+
+
+@pytest.fixture
+def mock_client() -> Generator[MagicMock]:
+    """Return a mocked AguasGo client used by the flow and the integration."""
+    client = MagicMock(spec=AguasGoClient)
+    client.login.return_value = CHALLENGE
+    client.verify_otp.return_value = None
+    client.get_contracts.return_value = [CONTRACT]
+    client.export_session.return_value = SESSION
+    client.is_authenticated = True
+    client.get_hourly_consumption.side_effect = serve_history(None)
+    with (
+        patch("custom_components.aguasgo.config_flow.async_create_client", return_value=client),
+        patch("custom_components.aguasgo.async_create_client", return_value=client),
+    ):
+        yield client
+
+
+@pytest.fixture
+def mock_entry(hass: HomeAssistant) -> MockConfigEntry:
+    """Return a config entry added to Home Assistant."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Emivasa (València) (user@example.com)",
+        unique_id=UNIQUE_ID,
+        data=ENTRY_DATA,
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+@pytest.fixture
+def stored_session(hass_storage: dict[str, Any]) -> None:
+    """Pretend a session was stored by the config flow."""
+    key = session_store_key(UNIQUE_ID)
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": SESSION.to_dict()}

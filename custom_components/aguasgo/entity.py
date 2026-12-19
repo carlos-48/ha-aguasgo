@@ -1,0 +1,51 @@
+"""Base entity for the AguasGo integration."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .const import DOMAIN
+from .coordinator import AguasGoCoordinator, ContractData
+
+if TYPE_CHECKING:
+    from homeassistant.helpers.entity import EntityDescription
+
+
+class AguasGoEntity(CoordinatorEntity[AguasGoCoordinator]):
+    """An entity bound to one water supply contract."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: AguasGoCoordinator,
+        reference: str,
+        description: EntityDescription,
+    ) -> None:
+        """Initialize the entity."""
+        super().__init__(coordinator)
+        self.entity_description = description
+        self._reference = reference
+        device_id = f"{coordinator.site_id}_{reference}"
+        self._attr_unique_id = f"{device_id}_{description.key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, device_id)},
+            name=f"{coordinator.site.name} {reference}",
+            manufacturer=coordinator.site.name,
+            model="Water supply contract",
+            entry_type=DeviceEntryType.SERVICE,
+            configuration_url=f"{coordinator.site.url}/VirtualOffice/Secure",
+        )
+
+    @property
+    def contract_data(self) -> ContractData | None:
+        """Return the data of this entity's contract."""
+        return self.coordinator.data.contracts.get(self._reference)
+
+    @property
+    def available(self) -> bool:
+        """Return whether the contract is still present."""
+        return super().available and self.contract_data is not None

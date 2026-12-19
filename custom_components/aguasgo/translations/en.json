@@ -1,0 +1,94 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Global Omnium virtual office",
+        "description": "Use the website where you log in to your water virtual office (for the city of València it is Emivasa). After this step the site e-mails you a verification code.",
+        "data": {
+          "site": "Water company website",
+          "email": "E-mail",
+          "password": "Password"
+        },
+        "data_description": {
+          "site": "Accounts belong to one website: credentials from another one are rejected.",
+          "email": "E-mail you use to log in to the virtual office.",
+          "password": "Password of the virtual office."
+        }
+      },
+      "code": {
+        "title": "Verification code",
+        "description": "Enter the 6-digit code that the site has just sent to {email}.",
+        "data": {
+          "code": "Verification code"
+        },
+        "data_description": {
+          "code": "Code received by e-mail. It expires after a few minutes."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log in again",
+        "description": "The session of {email} on {site} has expired. Submit to receive a new verification code by e-mail. Fill in the password only if you changed it.",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "Leave empty to keep the stored password."
+        }
+      },
+      "reconfigure": {
+        "title": "Change password",
+        "description": "Update the password of {email} on {site}. A new verification code will be e-mailed.",
+        "data": {
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "Leave empty to keep the stored password."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid e-mail or password for this website.",
+      "password_expired": "The website requires a new password. Change it on the website and enter it here.",
+      "terms_required": "The website requires accepting new terms and conditions. Log in once on the website, accept them and try again.",
+      "invalid_code": "The verification code is wrong or has expired.",
+      "blocked": "The website is rejecting requests for now. Wait a while and try again.",
+      "cannot_connect": "Failed to connect to the website.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This account is already configured.",
+      "reauth_successful": "Logged in again successfully.",
+      "reconfigure_successful": "Password updated successfully.",
+      "no_contracts": "The account has no water supply contracts.",
+      "cannot_connect": "Failed to connect to the website."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "meter_reading": {
+        "name": "Meter reading"
+      },
+      "last_reading": {
+        "name": "Latest published reading"
+      }
+    },
+    "binary_sensor": {
+      "night_consumption": {
+        "name": "Continuous night consumption",
+        "state_attributes": {
+          "message": {
+            "name": "Message"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "session_expired": {
+      "message": "The session on the water company website has expired; log in again."
+    },
+    "update_failed": {
+      "message": "Error communicating with the water company website: {error}"
+    }
+  }
+}

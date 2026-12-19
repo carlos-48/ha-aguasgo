@@ -1,0 +1,98 @@
+<img src="custom_components/aguasgo/brand/icon.png" alt="" width="96" align="right">
+
+# AguasGo (Global Omnium) para Home Assistant
+
+[![HACS](https://img.shields.io/badge/HACS-custom-41BDF5)](https://hacs.xyz/)
+[![Validate](https://github.com/carlos-48/ha-aguasgo/actions/workflows/validate.yml/badge.svg)](https://github.com/carlos-48/ha-aguasgo/actions/workflows/validate.yml)
+[![CI](https://github.com/carlos-48/ha-aguasgo/actions/workflows/ci.yml/badge.svg)](https://github.com/carlos-48/ha-aguasgo/actions/workflows/ci.yml)
+[![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
+
+Integración no oficial que lleva a Home Assistant el consumo de agua que tu
+contador inteligente publica en la **Oficina Virtual de Global Omnium**
+(Emivasa – València ciudad, Aguas de Valencia, Egevasa, Aigües de Sagunt y el
+resto de empresas del grupo). Usa la librería
+[`aguasgo-py`](https://github.com/carlos-48/aguasgo-py).
+
+> *English: unofficial Home Assistant integration for the Global Omnium water
+> virtual office (Spain). It imports hourly water consumption into the Energy
+> dashboard. The UI is translated to English and Spanish.*
+
+No está afiliada a Global Omnium. Solo **lee** datos: nunca modifica nada de tu cuenta.
+
+## Qué ofrece
+
+- **Panel de Energía → Agua**: estadística horaria de consumo (litros) por
+  contrato, con todo el **histórico disponible** importado en la primera
+  instalación (en cuentas reales llega a varios años atrás), para comparar con
+  años anteriores.
+- **Lectura del contador** (m³) y **hora de la última lectura publicada**.
+- **Consumo nocturno continuo**: sensor binario que se activa cuando la web avisa
+  de consumo continuo por la noche (posible fuga).
+- Login en dos pasos (contraseña + código por e-mail), reautenticación y cambio
+  de contraseña desde la interfaz, diagnósticos sin datos personales.
+
+## Instalación
+
+### HACS (recomendado)
+
+1. HACS → menú ⋮ → **Repositorios personalizados** → añade
+   `https://github.com/carlos-48/ha-aguasgo` con categoría **Integración**.
+2. Instala **AguasGo (Global Omnium)** y reinicia Home Assistant.
+
+### Manual
+
+Copia `custom_components/aguasgo` en la carpeta `custom_components` de tu
+configuración y reinicia.
+
+## Configuración
+
+1. **Ajustes → Dispositivos y servicios → Añadir integración → AguasGo**.
+2. Elige la **web de tu compañía** (en València ciudad es **Emivasa**), tu e-mail
+   y tu contraseña de la Oficina Virtual. Las cuentas son de una sola web.
+3. Introduce el **código de 6 dígitos** que te llega por e-mail.
+4. En **Ajustes → Paneles → Energía → Consumo de agua** añade la estadística
+   *Water consumption &lt;contrato&gt;*.
+
+La primera importación del histórico se hace en segundo plano y puede tardar
+unos minutos.
+
+## Cómo funciona y limitaciones
+
+- La Oficina Virtual cierra la sesión tras **10–20 minutos sin actividad** y pide
+  un **código por e-mail en cada inicio de sesión**. La integración hace una
+  consulta ligera cada 5 minutos para mantener la sesión abierta y la guarda para
+  reanudarla tras un reinicio corto de Home Assistant.
+- Si la sesión se pierde (Home Assistant apagado mucho tiempo, cambio de
+  contraseña, caída de la web…), aparecerá una notificación de
+  **reautenticación**: pulsa en ella y escribe el nuevo código que recibirás.
+- La web publica las lecturas **una vez al día a hora variable**: lo normal es
+  ver datos con hasta ~24 h de retraso. La estadística se completa sola.
+- Los datos de consumo se consultan como mucho una vez por hora.
+- Varias cuentas: añade la integración una vez por cuenta. Las cuentas con
+  varios contratos están soportadas, pero no se han podido probar con una cuenta
+  real.
+
+## Diagnóstico
+
+Si algo falla, descarga los diagnósticos desde la tarjeta de la integración
+(no incluyen e-mail, contraseña, dirección ni número de contrato) y abre una
+[incidencia](https://github.com/carlos-48/ha-aguasgo/issues).
+
+Para más detalle en el registro:
+
+```yaml
+logger:
+  logs:
+    custom_components.aguasgo: debug
+    aguasgo: debug
+```
+
+## Desinstalación
+
+Elimina la integración desde **Dispositivos y servicios**; la sesión guardada
+se borra. Las estadísticas importadas se conservan en el historial; puedes
+borrarlas desde **Herramientas para desarrolladores → Estadísticas**.
+
+## Licencia
+
+[MIT](LICENSE)

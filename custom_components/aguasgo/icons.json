@@ -1,0 +1,20 @@
+{
+  "entity": {
+    "sensor": {
+      "meter_reading": {
+        "default": "mdi:water"
+      },
+      "last_reading": {
+        "default": "mdi:clock-check-outline"
+      }
+    },
+    "binary_sensor": {
+      "night_consumption": {
+        "default": "mdi:water-check",
+        "state": {
+          "on": "mdi:water-alert"
+        }
+      }
+    }
+  }
+}
