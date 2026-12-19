@@ -108,9 +108,9 @@ todo el histórico disponible. Para añadirla:
 3. En *Consumo de agua* elige **Consumo de agua &lt;contrato&gt;** (por ejemplo
    *Consumo de agua 01234567/001*). El nombre sigue el idioma de Home Assistant:
    *Water consumption …* en inglés, *Consum d'aigua …* en catalán.
-4. Opcional, para ver el coste: elige **Usar un precio fijo** e indica el precio
-   por m³ (en tu factura: importe del suministro y alcantarillado variable entre
-   m³ facturados; los fijos por cuota no se pueden repartir por horas).
+4. Deja el coste en **No hacer seguimiento de costes**: Home Assistant no
+   permite un precio fijo ni un sensor de precio con estadísticas externas
+   (solo una estadística de coste, que esta versión aún no genera).
 5. Guarda. Los datos aparecen en el panel en cuanto termina la importación; usa
    las vistas por día, semana, mes o año y el comparador con el periodo anterior
    para comparar con años anteriores.
@@ -123,7 +123,7 @@ Notas:
 - Las horas más recientes aparecen con el retraso de la Oficina Virtual (hasta
   ~24 h): es normal que el día de hoy salga vacío o incompleto.
 - La estadística está en litros; el panel la muestra en la unidad de tu sistema
-  (m³ con el sistema métrico) y el precio fijo se indica en esa unidad.
+  (m³ con el sistema métrico).
 - Si antes usabas otra fuente para el agua (sensores propios, `utility_meter`,
   plantillas…), quítala del panel para no contar el consumo dos veces.
 
