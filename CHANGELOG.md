@@ -3,7 +3,7 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
-## [2026.12.0] - Unreleased
+## [2026.12.0] - 2026-12-19
 
 ### Added
 
@@ -13,3 +13,4 @@ then `2026.12.1` for later fixes in the same month).
   dashboard, including the full available history on first setup.
 - Meter reading, latest published reading and continuous night consumption entities.
 - Diagnostics without personal data, English and Spanish translations, brand icons.
+- README: session lifetime, shutdowns longer than ~10 minutes and reauthentication.

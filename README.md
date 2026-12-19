@@ -58,13 +58,27 @@ unos minutos.
 
 ## Cómo funciona y limitaciones
 
+### Sesión, apagados y reautenticación
+
 - La Oficina Virtual cierra la sesión tras **10–20 minutos sin actividad** y pide
   un **código por e-mail en cada inicio de sesión**. La integración hace una
-  consulta ligera cada 5 minutos para mantener la sesión abierta y la guarda para
-  reanudarla tras un reinicio corto de Home Assistant.
-- Si la sesión se pierde (Home Assistant apagado mucho tiempo, cambio de
-  contraseña, caída de la web…), aparecerá una notificación de
-  **reautenticación**: pulsa en ella y escribe el nuevo código que recibirás.
+  consulta ligera cada 5 minutos para mantener la sesión abierta (comprobado:
+  sigue viva horas después) y la guarda para reanudarla tras un reinicio.
+- **Si Home Assistant está apagado, reiniciándose o sin conexión a Internet
+  durante más de ~10 minutos, la sesión se pierde** y hará falta volver a
+  iniciar sesión con un código nuevo. Un reinicio normal (1–3 minutos) no
+  afecta.
+- Cuando eso ocurre (o si cambias la contraseña, caduca o la web exige aceptar
+  nuevas condiciones) Home Assistant muestra una notificación de
+  **reautenticación** en *Ajustes*: pulsa **Reconfigurar**, envía el formulario
+  (la contraseña solo si ha cambiado) y escribe el código que recibirás por
+  e-mail. No se pierde ningún dato: al volver, la estadística recupera
+  automáticamente las horas pendientes.
+- Puedes tener a la vez la sesión de Home Assistant y la tuya en la web o la
+  app: entrar en la Oficina Virtual no cierra la de Home Assistant.
+
+### Datos
+
 - La web publica las lecturas **una vez al día a hora variable**: lo normal es
   ver datos con hasta ~24 h de retraso. La estadística se completa sola.
 - Los datos de consumo se consultan como mucho una vez por hora.
