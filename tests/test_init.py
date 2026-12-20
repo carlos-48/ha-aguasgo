@@ -210,6 +210,7 @@ async def test_session_expires_later(
     mock_client: MagicMock,
     mock_entry: MockConfigEntry,
     frozen_time: FrozenDateTimeFactory,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     await _setup(hass, mock_entry)
     mock_client.get_contracts.side_effect = AguasGoSessionExpiredError("x")
@@ -218,6 +219,10 @@ async def test_session_expires_later(
     await hass.async_block_till_done()
     flows = hass.config_entries.flow.async_progress()
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
+    # SESSION was created at 10:00 UTC, NOW is 10:30 UTC, plus 5 minutes.
+    assert "ended the session after 0.58 h" in caplog.text
+    diagnostics = await async_get_config_entry_diagnostics(hass, mock_entry)
+    assert diagnostics["last_session_hours"] == 0.58
 
 
 @pytest.mark.usefixtures("stored_session")
@@ -317,6 +322,8 @@ async def test_diagnostics(
     assert result["contracts"][0]["status"] == "Activo"
     assert result["authenticated"] is True
     assert result["cost_mode"] == "none"
+    assert result["session_age_hours"] == 0.5
+    assert result["last_session_hours"] is None
     assert result["invoices"] == []
 
 

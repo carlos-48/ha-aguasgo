@@ -118,6 +118,10 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         self.price: float | None = float(price) if price is not None else None
         self._tariffs: dict[str, tuple[Tariff, datetime]] = {}
         self.invoice_matches: dict[str, InvoiceMatch] = {}
+        self.session_started: datetime | None = (
+            client.export_session().authenticated_at if client.is_authenticated else None
+        )
+        self.last_session_hours: float | None = None
 
     async def _async_update_data(self) -> AguasGoData:
         """Keep the session alive and, when due, refresh consumption data."""
@@ -134,6 +138,16 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
                     refreshed_at=self.data.refreshed_at,
                 )
         except AguasGoAuthError as err:
+            if self.session_started is not None:
+                self.last_session_hours = round(
+                    (dt_util.utcnow() - self.session_started).total_seconds() / 3600, 2
+                )
+                _LOGGER.warning(
+                    "The website ended the session after %.2f h (logged in at %s): %s",
+                    self.last_session_hours,
+                    dt_util.as_local(self.session_started).isoformat(timespec="minutes"),
+                    err,
+                )
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="session_expired"
             ) from err
@@ -145,7 +159,9 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             ) from err
         finally:
             if self.client.is_authenticated:
-                await self._session_store.async_save(self.client.export_session())
+                state = self.client.export_session()
+                self.session_started = state.authenticated_at
+                await self._session_store.async_save(state)
         return data
 
     def _refresh_due(self) -> bool:

@@ -81,6 +81,9 @@ USER_SCHEMA = probatio.Schema(
     }
 )
 PASSWORD_SCHEMA = probatio.Schema({probatio.Optional(CONF_PASSWORD): _PASSWORD_SELECTOR})
+NEW_PASSWORD_SCHEMA = probatio.Schema({probatio.Required(CONF_PASSWORD): _PASSWORD_SELECTOR})
+EMPTY_SCHEMA = probatio.Schema({})
+_PASSWORD_ERRORS = ("invalid_auth", "password_expired")
 CODE_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_CODE): TextSelector(
@@ -144,6 +147,7 @@ class AguasGoConfigFlow(ConfigFlow, domain=DOMAIN):
         self._password = ""
         self._client: AguasGoClient | None = None
         self._challenge: OtpChallenge | None = None
+        self._need_password = False
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Ask for the site and the credentials."""
@@ -172,8 +176,26 @@ class AguasGoConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Send a new code; optionally take a new password."""
-        return await self._async_step_password("reauth_confirm", user_input)
+        """Send a new code with the stored password.
+
+        The password is only asked for when the site rejects the stored one.
+        """
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if new_password := user_input.get(CONF_PASSWORD):
+                self._password = new_password
+            if (result := await self._async_start_login(errors)) is not None:
+                return result
+            self._need_password = self._need_password or errors["base"] in _PASSWORD_ERRORS
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=NEW_PASSWORD_SCHEMA if self._need_password else EMPTY_SCHEMA,
+            errors=errors,
+            description_placeholders={
+                "email": self._email,
+                "site": get_site(self._site_id).name,
+            },
+        )
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None

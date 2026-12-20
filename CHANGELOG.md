@@ -3,6 +3,16 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.5] - 2026-12-20
+
+### Changed
+
+- Reauthentication no longer shows a password field: it sends a new code with
+  the stored password, and only asks for the password if the site rejects it.
+- When the website ends the session, the log records how long it lasted;
+  diagnostics show the current session age and the last session length.
+- README: the website can end active sessions on its own.
+
 ## [2026.12.4] - 2026-12-19
 
 ### Changed

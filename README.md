@@ -215,11 +215,18 @@ se recalcula todo el histórico automáticamente.
   durante más de ~10 minutos, la sesión se pierde** y hará falta volver a
   iniciar sesión con un código nuevo. Un reinicio normal (1–3 minutos) no
   afecta.
+- La web también puede cerrar una sesión activa por su cuenta (observado: una
+  sesión cayó a las ~6 h mientras otra seguía viva a las 9,6 h), así que de vez
+  en cuando habrá que volver a iniciar sesión aunque Home Assistant no se apague.
+  El registro indica cuánto duró cada sesión (*"The website ended the session
+  after … h"*) y los diagnósticos muestran la edad de la sesión actual y la
+  duración de la última.
 - Cuando eso ocurre (o si cambias la contraseña, caduca o la web exige aceptar
   nuevas condiciones) Home Assistant muestra una notificación de
-  **reautenticación** en *Ajustes*: pulsa **Reconfigurar**, envía el formulario
-  (la contraseña solo si ha cambiado) y escribe el código que recibirás por
-  e-mail. No se pierde ningún dato: al volver, la estadística recupera
+  **reautenticación** en *Ajustes*: pulsa **Reconfigurar** y **Enviar**, y
+  escribe el código que recibirás por e-mail. La contraseña solo se pide si la
+  web rechaza la guardada (para cambiarla tú, usa *Reconfigurar* en el menú de
+  la integración). No se pierde ningún dato: al volver, la estadística recupera
   automáticamente las horas pendientes.
 - Puedes tener a la vez la sesión de Home Assistant y la tuya en la web o la
   app: entrar en la Oficina Virtual no cierra la de Home Assistant.

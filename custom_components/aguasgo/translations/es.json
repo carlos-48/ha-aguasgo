@@ -27,12 +27,12 @@
       },
       "reauth_confirm": {
         "title": "Volver a iniciar sesión",
-        "description": "La sesión de {email} en {site} ha caducado. Pulsa enviar para recibir un nuevo código por e-mail. Rellena la contraseña solo si la has cambiado.",
+        "description": "La sesión de {email} en {site} ha caducado. Pulsa Enviar para recibir un código nuevo por e-mail. Solo se te pedirá la contraseña si la web rechaza la guardada.",
         "data": {
           "password": "Contraseña"
         },
         "data_description": {
-          "password": "Déjala vacía para mantener la guardada."
+          "password": "La contraseña actual de la Oficina Virtual."
         }
       },
       "reconfigure": {

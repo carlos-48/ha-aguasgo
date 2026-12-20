@@ -27,12 +27,12 @@
       },
       "reauth_confirm": {
         "title": "Log in again",
-        "description": "The session of {email} on {site} has expired. Submit to receive a new verification code by e-mail. Fill in the password only if you changed it.",
+        "description": "The session of {email} on {site} has expired. Press Submit to receive a new code by e-mail. The password is only asked for if the website rejects the stored one.",
         "data": {
           "password": "Password"
         },
         "data_description": {
-          "password": "Leave empty to keep the stored password."
+          "password": "Your current virtual office password."
         }
       },
       "reconfigure": {

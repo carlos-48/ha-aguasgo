@@ -32,7 +32,7 @@ from custom_components.aguasgo.const import (
 )
 from custom_components.aguasgo.helpers import session_store_key
 
-from .conftest import EMAIL, ENTRY_DATA, PASSWORD, SESSION, SITE, UNIQUE_ID
+from .conftest import CHALLENGE, EMAIL, ENTRY_DATA, PASSWORD, SESSION, SITE, UNIQUE_ID
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -48,6 +48,12 @@ def mock_setup_entry() -> Generator[MagicMock]:
     """Do not set up the integration after the flow."""
     with patch("custom_components.aguasgo.async_setup_entry", return_value=True) as mock:
         yield mock
+
+
+def _fields(result: ConfigFlowResult) -> list[Any]:
+    schema = result["data_schema"]
+    assert schema is not None
+    return list(schema.schema)
 
 
 async def _start(hass: HomeAssistant) -> ConfigFlowResult:
@@ -162,23 +168,18 @@ async def test_finish_aborts(
     assert result["reason"] == reason
 
 
-@pytest.mark.parametrize(
-    ("password_input", "expected"), [({}, PASSWORD), ({CONF_PASSWORD: "new-pass"}, "new-pass")]
-)
 async def test_reauth(
-    hass: HomeAssistant,
-    mock_client: MagicMock,
-    mock_entry: MockConfigEntry,
-    password_input: dict[str, str],
-    expected: str,
+    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
 ) -> None:
     result = await mock_entry.start_reauth_flow(hass)
     assert result["step_id"] == "reauth_confirm"
+    assert _fields(result) == []  # no password asked
     placeholders = result["description_placeholders"]
     assert placeholders is not None
     assert placeholders["email"] == EMAIL
     assert placeholders["site"] == "Emivasa (València)"
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], password_input)
+    expected = PASSWORD
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "code"
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_CODE: "123456"}
@@ -189,14 +190,45 @@ async def test_reauth(
     mock_client.login.assert_awaited_once_with(EMAIL, expected)
 
 
-async def test_reauth_error(
-    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
+@pytest.mark.parametrize(
+    ("error", "key"),
+    [
+        (AguasGoPasswordResetRequiredError("x"), "password_expired"),
+        (AguasGoInvalidCredentialsError("x"), "invalid_auth"),
+    ],
+)
+async def test_reauth_asks_password_when_rejected(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_entry: MockConfigEntry,
+    error: AguasGoError,
+    key: str,
 ) -> None:
-    mock_client.login.side_effect = AguasGoPasswordResetRequiredError("x")
+    mock_client.login.side_effect = [error, CHALLENGE]
     result = await mock_entry.start_reauth_flow(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["step_id"] == "reauth_confirm"
-    assert result["errors"] == {"base": "password_expired"}
+    assert result["errors"] == {"base": key}
+    assert _fields(result) == [CONF_PASSWORD]
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_PASSWORD: "new-pass"}
+    )
+    assert result["step_id"] == "code"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_CODE: "123456"}
+    )
+    assert result["reason"] == "reauth_successful"
+    assert mock_entry.data[CONF_PASSWORD] == "new-pass"
+
+
+async def test_reauth_connection_error_keeps_form_without_password(
+    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
+) -> None:
+    mock_client.login.side_effect = AguasGoConnectionError("down")
+    result = await mock_entry.start_reauth_flow(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert _fields(result) == []
 
 
 async def test_reconfigure(
