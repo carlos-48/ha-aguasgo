@@ -31,8 +31,8 @@ from homeassistant.helpers.selector import (
 
 from aguasgo import (
     SITES,
+    AguasGoAppClient,
     AguasGoBlockedError,
-    AguasGoClient,
     AguasGoConnectionError,
     AguasGoError,
     AguasGoInvalidCredentialsError,
@@ -145,7 +145,7 @@ class AguasGoConfigFlow(ConfigFlow, domain=DOMAIN):
         self._site_id = ""
         self._email = ""
         self._password = ""
-        self._client: AguasGoClient | None = None
+        self._client: AguasGoAppClient | None = None
         self._challenge: OtpChallenge | None = None
         self._need_password = False
 

@@ -23,7 +23,7 @@ from homeassistant.helpers.recorder import get_instance
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import VolumeConverter
 
-from aguasgo import AguasGoClient, AguasGoRequestError, HourlyReading
+from aguasgo import AguasGoAppClient, AguasGoRequestError, HourlyReading
 
 from .const import BACKFILL_STOP_EMPTY_WINDOWS, DOMAIN
 
@@ -119,7 +119,7 @@ def build_statistics(
     return rows
 
 
-async def async_backfill_readings(client: AguasGoClient, until: date) -> list[HourlyReading]:
+async def async_backfill_readings(client: AguasGoAppClient, until: date) -> list[HourlyReading]:
     """Collect all available hourly history up to ``until``, going backwards.
 
     History may contain long gaps, so the walk only stops after

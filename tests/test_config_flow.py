@@ -81,7 +81,7 @@ async def test_full_flow(
     assert result["result"].unique_id == UNIQUE_ID
     mock_client.verify_otp.assert_awaited_once()
     await hass.async_block_till_done()
-    assert hass_storage[session_store_key(UNIQUE_ID)]["data"] == SESSION.to_dict()
+    assert hass_storage[session_store_key(UNIQUE_ID)]["data"] == SESSION
 
 
 async def test_login_without_code(hass: HomeAssistant, mock_client: MagicMock) -> None:

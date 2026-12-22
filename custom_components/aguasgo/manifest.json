@@ -9,6 +9,6 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/carlos-48/ha-aguasgo/issues",
   "loggers": ["aguasgo"],
-  "requirements": ["aguasgo-py==2026.12.1"],
-  "version": "2026.12.5"
+  "requirements": ["aguasgo-py>=2026.12.3"],
+  "version": "2026.12.6"
 }

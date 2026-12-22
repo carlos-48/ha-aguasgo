@@ -9,14 +9,13 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from aguasgo import (
-    AguasGoClient,
+    AguasGoAppClient,
     BilledReading,
     Contract,
     HourlyConsumption,
     HourlyReading,
     Invoice,
     OtpChallenge,
-    SessionState,
 )
 from aguasgo.const import LOCAL_TZ
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
@@ -44,13 +43,15 @@ CONTRACT = Contract(
     status="Activo",
     selection_code="CODE",
 )
-SESSION = SessionState(
-    base_url="https://www.emivasa.es",
-    cookies={"x_SessionId": "abc"},
-    authenticated_at=datetime(2026, 12, 19, 10, tzinfo=UTC),
-)
+SESSION = {
+    "access_token": "abc",
+    "refresh_token": "def",
+    "uuid": "123456",
+    "model": "Pixel 8",
+    "authenticated_at": datetime(2026, 12, 19, 10, tzinfo=UTC).isoformat(),
+}
 CHALLENGE = OtpChallenge(
-    email=EMAIL, password=PASSWORD, login_use="INICIASESION_OTP", user_token="u", state="s"
+    email=EMAIL, password=PASSWORD, login_use="u", user_token="u", state="s"
 )
 
 
@@ -92,19 +93,17 @@ BILLED = [
         remarks=None,
     ),
 ]
-"""Billed readings: one invoiced period from 1 September to 1 November (61 days)."""
 
 INVOICES = [
     Invoice(
         number="F1",
-        concept="2026 6º Bimestre",
+        concept="2026  6º Bimestre",
         billing_period="2026/6",
         issued_on=date(2026, 11, 4),
         amount_eur=61.0,
         status="Pagado",
     )
 ]
-"""61 € for 61 days of 2 L/day: 0.5 € per litre in that period (500 €/m³)."""
 
 
 def serve_history(published_until: datetime | None) -> Callable[[date, date], HourlyConsumption]:
@@ -112,7 +111,7 @@ def serve_history(published_until: datetime | None) -> Callable[[date, date], Ho
 
     def serve(start: date, end: date) -> HourlyConsumption:
         if end < HISTORY_START:
-            return HourlyConsumption(readings=())
+            return HourlyConsumption(readings=(), alarms=())
         return hourly(max(start, HISTORY_START), end, until=published_until)
 
     return serve
@@ -131,8 +130,8 @@ def auto_enable_custom_integrations(recorder_mock: Any, enable_custom_integratio
 
 @pytest.fixture
 def mock_client() -> Generator[MagicMock]:
-    """Return a mocked AguasGo client used by the flow and the integration."""
-    client = MagicMock(spec=AguasGoClient)
+    """Return a mocked AguasGo app client used by the flow and the integration."""
+    client = MagicMock(spec=AguasGoAppClient)
     client.login.return_value = CHALLENGE
     client.verify_otp.return_value = None
     client.get_contracts.return_value = [CONTRACT]
@@ -165,4 +164,4 @@ def mock_entry(hass: HomeAssistant) -> MockConfigEntry:
 def stored_session(hass_storage: dict[str, Any]) -> None:
     """Pretend a session was stored by the config flow."""
     key = session_store_key(UNIQUE_ID)
-    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": SESSION.to_dict()}
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": SESSION}

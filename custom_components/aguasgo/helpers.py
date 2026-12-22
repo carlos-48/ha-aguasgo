@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.storage import Store
 
-from aguasgo import AguasGoClient, SessionState, get_site
+from aguasgo import AguasGoAppClient, get_site
 
 from .const import COST_STORE_VERSION, DOMAIN, SESSION_STORE_VERSION
 
@@ -29,14 +29,15 @@ def async_create_http_session(hass: HomeAssistant) -> aiohttp.ClientSession:
 
 @callback
 def async_create_client(
-    hass: HomeAssistant, site_id: str, session_state: SessionState | None = None
-) -> AguasGoClient:
-    """Create a client for a known site."""
-    return AguasGoClient(
-        get_site(site_id),
+    hass: HomeAssistant, site_id: str, session_state: dict[str, Any] | None = None
+) -> AguasGoAppClient:
+    """Create an app client for a known site."""
+    client = AguasGoAppClient(
         session=async_create_http_session(hass),
-        session_state=session_state,
     )
+    if session_state:
+        client.import_session(session_state)
+    return client
 
 
 def build_unique_id(site_id: str, email: str) -> str:
@@ -64,24 +65,19 @@ class SessionStore:
         )
         self._last: dict[str, Any] | None = None
 
-    async def async_load(self) -> SessionState | None:
+    async def async_load(self) -> dict[str, Any] | None:
         """Return the stored session, if any and valid."""
         data = await self._store.async_load()
-        if not data:
-            return None
-        try:
-            state = SessionState.from_dict(data)
-        except TypeError, ValueError:
+        if not data or not isinstance(data, dict):
             return None
         self._last = data
-        return state
+        return data
 
-    async def async_save(self, state: SessionState) -> None:
+    async def async_save(self, state: dict[str, Any]) -> None:
         """Persist the session if it changed."""
-        data = state.to_dict()
-        if data != self._last:
-            self._last = data
-            await self._store.async_save(data)
+        if state != self._last:
+            self._last = state
+            await self._store.async_save(state)
 
     async def async_remove(self) -> None:
         """Delete the stored session."""

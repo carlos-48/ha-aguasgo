@@ -3,6 +3,12 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.6] - 2026-12-22
+
+### Changed
+
+- Migrated from the unstable web session API to the Global Omnium mobile app API (`AguasGoAppClient`), utilizing RSA-encrypted credentials and automatic token renewal via `CompruebaRefresco` to eliminate daily re-authentications.
+
 ## [2026.12.5] - 2026-12-20
 
 ### Changed

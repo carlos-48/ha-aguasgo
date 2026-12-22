@@ -14,8 +14,8 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from aguasgo import (
+    AguasGoAppClient,
     AguasGoAuthError,
-    AguasGoClient,
     AguasGoError,
     Contract,
     HourlyReading,
@@ -93,7 +93,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         self,
         hass: HomeAssistant,
         config_entry: AguasGoConfigEntry,
-        client: AguasGoClient,
+        client: AguasGoAppClient,
         session_store: SessionStore,
         cost_store: CostStore,
     ) -> None:
@@ -118,8 +118,10 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         self.price: float | None = float(price) if price is not None else None
         self._tariffs: dict[str, tuple[Tariff, datetime]] = {}
         self.invoice_matches: dict[str, InvoiceMatch] = {}
+        session_export = client.export_session()
+        auth_at = session_export.get("authenticated_at") if isinstance(session_export, dict) else None
         self.session_started: datetime | None = (
-            client.export_session().authenticated_at if client.is_authenticated else None
+            datetime.fromisoformat(auth_at) if auth_at and isinstance(auth_at, str) else (dt_util.utcnow() if client.is_authenticated else None)
         )
         self.last_session_hours: float | None = None
 
@@ -160,7 +162,6 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         finally:
             if self.client.is_authenticated:
                 state = self.client.export_session()
-                self.session_started = state.authenticated_at
                 await self._session_store.async_save(state)
         return data
 
