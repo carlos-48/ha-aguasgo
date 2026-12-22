@@ -2,65 +2,58 @@
   "config": {
     "step": {
       "user": {
-        "title": "Global Omnium virtual office",
-        "description": "Use the website where you log in to your water virtual office (for the city of València it is Emivasa). After this step the site e-mails you a verification code.",
+        "title": "Global Omnium water company",
+        "description": "Choose your town and enter the e-mail and password you use in the app or the virtual office of your water company.",
         "data": {
-          "site": "Water company website",
+          "town": "Town",
           "email": "E-mail",
-          "password": "Password"
+          "password": "Password",
+          "contract": "Contract number (optional)"
         },
         "data_description": {
-          "site": "Accounts belong to one website: credentials from another one are rejected.",
-          "email": "E-mail you use to log in to the virtual office.",
-          "password": "Password of the virtual office."
-        }
-      },
-      "code": {
-        "title": "Verification code",
-        "description": "Enter the 6-digit code that the site has just sent to {email}.",
-        "data": {
-          "code": "Verification code"
-        },
-        "data_description": {
-          "code": "Code received by e-mail. It expires after a few minutes."
+          "town": "Town of the supply: it selects the company (Emivasa in the city of València).",
+          "email": "E-mail of your account.",
+          "password": "Password of your account.",
+          "contract": "Optional. You can see it in the app, the virtual office or an invoice (e.g. 12345678/001). It is checked when saving and identifies the supply by its real number in Home Assistant. Without it an internal identifier is used and everything works the same. You can add it later with Reconfigure."
         }
       },
       "reauth_confirm": {
         "title": "Log in again",
-        "description": "The session of {email} on {site} has expired. Press Submit to receive a new code by e-mail. The password is only asked for if the website rejects the stored one.",
+        "description": "The company rejected the login of {email}. Select Submit to retry with the stored password, or type the new one if you changed it.",
         "data": {
           "password": "Password"
         },
         "data_description": {
-          "password": "Your current virtual office password."
+          "password": "Leave empty to retry with the stored one."
         }
       },
       "reconfigure": {
-        "title": "Change password",
-        "description": "Update the password of {email} on {site}. A new verification code will be e-mailed.",
+        "title": "Reconfigure",
+        "description": "Change the password of {email} or add, change or remove the contract number. History and entities are kept.",
         "data": {
-          "password": "Password"
+          "password": "Password",
+          "contract": "Contract number (optional)"
         },
         "data_description": {
-          "password": "Leave empty to keep the stored password."
+          "password": "Leave empty to keep the stored one.",
+          "contract": "Checked when saving. Only the shown number changes; history does not. Leave empty to remove it."
         }
       }
     },
     "error": {
-      "invalid_auth": "Invalid e-mail or password for this website.",
-      "password_expired": "The website requires a new password. Change it on the website and enter it here.",
-      "terms_required": "The website requires accepting new terms and conditions. Log in once on the website, accept them and try again.",
-      "invalid_code": "The verification code is wrong or has expired.",
-      "blocked": "The website is rejecting requests for now. Wait a while and try again.",
-      "cannot_connect": "Failed to connect to the website.",
+      "invalid_auth": "Invalid e-mail or password.",
+      "verification_required": "The company asks for an e-mailed verification code, which this version does not support yet. Please report it in the integration's repository.",
+      "contract_not_found": "That contract number does not belong to this account.",
+      "blocked": "The company is rejecting requests. Wait a while and try again.",
+      "cannot_connect": "Could not connect to the company.",
       "unknown": "Unexpected error."
     },
     "abort": {
       "already_configured": "This account is already configured.",
       "reauth_successful": "Logged in again successfully.",
-      "reconfigure_successful": "Password updated successfully.",
-      "no_contracts": "The account has no water supply contracts.",
-      "cannot_connect": "Failed to connect to the website."
+      "reconfigure_successful": "Configuration updated successfully.",
+      "no_contracts": "The account has no supply contracts.",
+      "cannot_connect": "Could not connect to the company."
     }
   },
   "entity": {
@@ -84,30 +77,36 @@
     }
   },
   "exceptions": {
-    "session_expired": {
-      "message": "The session on the water company website has expired; log in again."
+    "login_failed": {
+      "message": "Could not log in to the water company: {error}"
     },
     "update_failed": {
-      "message": "Error communicating with the water company website: {error}"
+      "message": "Error talking to the water company: {error}"
+    },
+    "no_contracts": {
+      "message": "The account has no supply contracts."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Water cost",
-        "description": "Choose how the cost for the Energy dashboard is calculated. Home Assistant does not allow a price on this statistic, so the integration creates a separate cost statistic ('Water cost …') that you select as the cost of the water source in the dashboard.",
+        "title": "Water cost and meter reading",
+        "description": "Choose how to calculate the cost for the Energy dashboard. Home Assistant does not allow a price on this statistic, so the integration creates a separate cost statistic (\"Water cost …\") that you must pick as the cost of the water source in the dashboard.",
         "data": {
           "cost_mode": "Cost calculation",
-          "price": "Price per m³"
+          "price": "Price per m³",
+          "meter_reading": "Current meter reading"
         },
         "data_description": {
           "cost_mode": "With invoices, each invoice total (fixed fees and taxes included) is spread over the hours of its billing period (monthly, bimonthly or quarterly, depending on your company) according to the water used; what is not invoiced yet is estimated and corrected when the invoice arrives.",
-          "price": "Required for a fixed price. With invoices, used to estimate what is not invoiced yet (empty: average price of the closest invoice)."
+          "price": "Required for a fixed price. With invoices, used to estimate what is not invoiced yet (empty: average price of the closest invoice).",
+          "meter_reading": "Optional. The company does not publish the meter index: enter what your meter shows today and the integration keeps it up to date by adding the consumption. Adjust it whenever you want."
         }
       }
     },
     "error": {
-      "price_required": "Enter a price greater than zero."
+      "price_required": "Enter a price greater than zero.",
+      "no_consumption_yet": "No consumption imported yet; try again when the data appears."
     }
   },
   "selector": {

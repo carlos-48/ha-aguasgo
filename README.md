@@ -57,13 +57,17 @@ water meter, Spain.*
   contrato, con todo el **histórico disponible** importado en la primera
   instalación (en cuentas reales llega a varios años atrás), para comparar con
   años anteriores.
-- **Lectura del contador** (m³) y **hora de la última lectura publicada**.
+- **Hora de la última lectura publicada** y **lectura del contador** (m³),
+  esta última opcional: la compañía no la publica, así que la calibras tú una
+  vez (ver [Lectura del contador](#lectura-del-contador)).
 - **Coste del agua** opcional para el panel de Energía: precio fijo por m³ o
   importe real de tus facturas, con todo el histórico.
-- **Consumo nocturno continuo**: sensor binario que se activa cuando la web avisa
-  de consumo continuo por la noche (posible fuga).
-- Login en dos pasos (contraseña + código por e-mail), reautenticación y cambio
-  de contraseña desde la interfaz, diagnósticos sin datos personales.
+- **Consumo nocturno continuo**: sensor binario que se activa cuando la
+  compañía avisa de consumo continuo por la noche (posible fuga).
+- Usa la misma conexión que la **app oficial**: solo e-mail y contraseña, sin
+  códigos por e-mail ni sesiones que caducan. Reautenticación y cambios
+  (contraseña, número de contrato) desde la interfaz, sin borrar la integración.
+  Diagnósticos sin datos personales.
 
 <!-- ha-marketplace:exclude-start -->
 ## Instalación
@@ -91,9 +95,16 @@ configuración y reinicia.
 ## Configuración
 
 1. **Ajustes → Dispositivos y servicios → Añadir integración → AguasGo**.
-2. Elige la **web de tu compañía** (en València ciudad es **Emivasa**), tu e-mail
-   y tu contraseña de la Oficina Virtual. Las cuentas son de una sola web.
-3. Introduce el **código de 6 dígitos** que te llega por e-mail.
+2. Elige tu **municipio** y escribe el **e-mail** y la **contraseña** con los
+   que entras en la app o en la Oficina Virtual.
+3. **Número de contrato (opcional)**: lo ves en la app, en la Oficina Virtual o
+   en cualquier factura (formato `12345678/001`). Se comprueba con la compañía
+   al guardar y sirve para que Home Assistant muestre el suministro con su
+   número real (nombre del dispositivo y de las estadísticas). Si prefieres no
+   darlo, la integración usa un identificador interno (por ejemplo
+   `S1A2B3C4D5E`) y **funciona igual**. Puedes añadirlo, cambiarlo o quitarlo
+   más tarde en **⋮ → Reconfigurar**, sin borrar la integración ni perder el
+   historial.
 
 La primera importación del histórico se hace en segundo plano y puede tardar
 unos minutos (unos 5 minutos para 5 años de datos horarios).
@@ -123,10 +134,11 @@ todo el histórico disponible. Para añadirla:
 Notas:
 
 - No elijas el sensor **Lectura del contador** como fuente: solo cambia cuando
-  la web publica (una vez al día) y repartiría el consumo de todo el día en una
-  hora. La estadística externa coloca cada litro en su hora.
-- Las horas más recientes aparecen con el retraso de la Oficina Virtual (hasta
-  ~24 h): es normal que el día de hoy salga vacío o incompleto.
+  la compañía publica datos y repartiría ese consumo en una sola hora. La
+  estadística externa coloca cada litro en su hora.
+- Las horas más recientes aparecen con el retraso con que las publica la
+  compañía (normalmente unas horas): es normal que el día de hoy salga
+  incompleto.
 - La estadística está en litros; el panel la muestra en la unidad de tu sistema
   (m³ con el sistema métrico).
 - Si antes usabas otra fuente para el agua (sensores propios, `utility_meter`,
@@ -170,7 +182,7 @@ se recalcula todo el histórico automáticamente.
 
 - **Periodo de facturación**: cada compañía o municipio factura con su
   periodicidad (mensual, bimestral, trimestral…). La integración no la supone:
-  cada periodo va de una **lectura facturada** de la web a la siguiente, así que
+  cada periodo va de una **lectura facturada** a la siguiente, así que
   sirve para cualquier periodicidad, e incluso si cambia con el tiempo.
 - **Qué factura corresponde a cada periodo**: si el concepto de la factura
   indica el periodo (por ejemplo *2026 6º Bimestre* o *2027 1º Trimestre*), se
@@ -190,9 +202,10 @@ se recalcula todo el histórico automáticamente.
   periodos con factura coinciden al céntimo. Otras periodicidades están
   cubiertas por las pruebas automáticas, pero no se han probado con cuentas
   reales.
-- Las facturas se consultan una vez al día (los últimos 6 años que ofrece la
-  web); el consumo horario anterior a las facturas disponibles se estima.
-- Si la web no responde al pedir las facturas, el consumo se sigue
+- Las facturas se consultan una vez al día. La compañía ofrece las de los
+  **últimos ~3 años**: el coste de horas más antiguas que ya estuviera
+  calculado se conserva tal cual; si no lo estaba, se estima.
+- Si la compañía no responde al pedir las facturas, el consumo se sigue
   actualizando y el coste se completa en la siguiente consulta.
 
 ### Si cambias o desactivas el coste
@@ -205,40 +218,38 @@ se recalcula todo el histórico automáticamente.
 
 ## Cómo funciona y limitaciones
 
-### Sesión, apagados y reautenticación
+### Conexión y reautenticación
 
-- La Oficina Virtual cierra la sesión tras **10–20 minutos sin actividad** y pide
-  un **código por e-mail en cada inicio de sesión**. La integración hace una
-  consulta ligera cada 5 minutos para mantener la sesión abierta (comprobado:
-  sigue viva horas después) y la guarda para reanudarla tras un reinicio.
-- **Si Home Assistant está apagado, reiniciándose o sin conexión a Internet
-  durante más de ~10 minutos, la sesión se pierde** y hará falta volver a
-  iniciar sesión con un código nuevo. Un reinicio normal (1–3 minutos) no
-  afecta.
-- La web también puede cerrar una sesión activa por su cuenta (observado: una
-  sesión cayó a las ~6 h mientras otra seguía viva a las 9,6 h), así que de vez
-  en cuando habrá que volver a iniciar sesión aunque Home Assistant no se apague.
-  El registro indica cuánto duró cada sesión (*"The website ended the session
-  after … h"*) y los diagnósticos muestran la edad de la sesión actual y la
-  duración de la última.
-- Cuando eso ocurre (o si cambias la contraseña, caduca o la web exige aceptar
-  nuevas condiciones) Home Assistant muestra una notificación de
-  **reautenticación** en *Ajustes*: pulsa **Reconfigurar** y **Enviar**, y
-  escribe el código que recibirás por e-mail. La contraseña solo se pide si la
-  web rechaza la guardada (para cambiarla tú, usa *Reconfigurar* en el menú de
-  la integración). No se pierde ningún dato: al volver, la estadística recupera
-  automáticamente las horas pendientes.
-- Puedes tener a la vez la sesión de Home Assistant y la tuya en la web o la
-  app: entrar en la Oficina Virtual no cierra la de Home Assistant.
+- La integración usa la API de la **app oficial** con tu e-mail y contraseña.
+  No pide códigos por e-mail: cuando el acceso caduca (cada ~20 minutos) vuelve
+  a iniciar sesión sola, así que los reinicios o apagados de Home Assistant no
+  le afectan.
+- Solo si la compañía **rechaza la contraseña** (la cambiaste, caducó…) Home
+  Assistant muestra una notificación de **reautenticación** en *Ajustes*:
+  pulsa **Reconfigurar**, escribe la nueva y **Enviar**. No se pierde ningún
+  dato: al volver, la estadística recupera las horas pendientes.
+- Puedes usar a la vez la app o la Oficina Virtual: no cierran la conexión de
+  Home Assistant.
+- Si algún día la compañía empezara a pedir un código por e-mail al iniciar
+  sesión, la integración lo indicará con un error claro.
+
+### Lectura del contador
+
+La compañía no publica la lectura del contador en la app. Para tener el sensor
+**Lectura del contador**, ve a **Configurar** y escribe en *Lectura actual del
+contador* lo que marca hoy tu contador: la integración la mantiene sumando el
+consumo importado. Si con el tiempo se desvía (fugas no registradas, cambio de
+contador…), vuelve a escribirla. Sin calibrar, el sensor aparece como
+*desconocido*.
 
 ### Datos
 
-- La web publica las lecturas **una vez al día a hora variable**: lo normal es
-  ver datos con hasta ~24 h de retraso. La estadística se completa sola.
-- Los datos de consumo se consultan como mucho una vez por hora.
-- Varias cuentas: añade la integración una vez por cuenta. Las cuentas con
-  varios contratos están soportadas, pero no se han podido probar con una cuenta
-  real.
+- Lo normal es ver datos con unas horas de retraso; la estadística se completa
+  sola.
+- Los datos se consultan cada 2 horas.
+- Si tu cuenta tiene varios contratos, la integración usa el que tengas
+  **seleccionado en la app** (la API de la app trabaja con uno a la vez).
+- Varias cuentas: añade la integración una vez por cuenta.
 
 ## Diagnóstico
 

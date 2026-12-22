@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from aguasgo import (
     AguasGoConnectionError,
+    AguasGoInvalidCredentialsError,
     AguasGoRequestError,
     AguasGoSessionExpiredError,
     BilledReading,
@@ -22,6 +23,7 @@ from aguasgo.const import LOCAL_TZ
 from homeassistant.components.recorder.statistics import get_last_statistics, get_metadata
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON
+from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -32,8 +34,14 @@ from pytest_homeassistant_custom_component.components.recorder.common import (
 
 from custom_components.aguasgo.const import (
     BACKFILL_STOP_EMPTY_WINDOWS,
+    CONF_APP_SITE,
+    CONF_CONTRACT,
+    CONF_CONTRACT_KEY,
     CONF_COST_MODE,
+    CONF_DEVICE_ID,
+    CONF_METER_OFFSET,
     CONF_PRICE,
+    CONF_SITE,
     COST_MODE_FIXED,
     COST_MODE_INVOICES,
     DOMAIN,
@@ -95,19 +103,20 @@ async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     await async_wait_recording_done(hass)
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_setup_entities_and_history(
     hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
 ) -> None:
     published = NOW - timedelta(hours=3)
     _history(mock_client, published)
+    hass.config_entries.async_update_entry(mock_entry, options={CONF_METER_OFFSET: 400.0})
     await _setup(hass, mock_entry)
     assert mock_entry.state is ConfigEntryState.LOADED
 
     meter = hass.states.get("sensor.emivasa_valencia_12345678_001_meter_reading")
     assert meter is not None
     assert meter.attributes["unit_of_measurement"] == "m³"
-    assert float(meter.state) > 400
+    days = (NOW.astimezone(LOCAL_TZ).date() - HISTORY_START).days
+    assert float(meter.state) == pytest.approx(400 + 2.0 * (days + 1) / 1000)
     last = hass.states.get("sensor.emivasa_valencia_12345678_001_latest_published_reading")
     assert last is not None
     assert datetime.fromisoformat(last.state) == published.replace(minute=0) + timedelta(hours=1)
@@ -123,7 +132,6 @@ async def test_setup_entities_and_history(
     assert datetime.fromtimestamp(stat["start"], UTC) == published.replace(minute=0)
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_incremental_update(
     hass: HomeAssistant,
     mock_client: MagicMock,
@@ -134,17 +142,9 @@ async def test_incremental_update(
     await _setup(hass, mock_entry)
     before = await _last_stat(hass)
 
-    # Keep-alive only: no data request before the hourly refresh is due.
-    calls = mock_client.get_hourly_consumption.call_count
-    frozen_time.tick(timedelta(minutes=5))
-    async_fire_time_changed(hass)
-    await hass.async_block_till_done()
-    assert mock_client.get_hourly_consumption.call_count == calls
-    assert mock_client.get_contracts.call_count >= 2
-
     # One day later the site published a new day of readings.
     _history(mock_client, NOW + timedelta(hours=1))
-    frozen_time.tick(timedelta(hours=1))
+    frozen_time.tick(timedelta(hours=2))
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     await async_wait_recording_done(hass)
@@ -153,7 +153,6 @@ async def test_incremental_update(
     assert after["sum"] == pytest.approx(before["sum"] + 2.0)
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_incremental_update_after_gap(
     hass: HomeAssistant,
     mock_client: MagicMock,
@@ -165,7 +164,7 @@ async def test_incremental_update_after_gap(
     before = await _last_stat(hass)
 
     _history(mock_client, NOW)
-    frozen_time.tick(timedelta(hours=1))
+    frozen_time.tick(timedelta(hours=2))
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     await async_wait_recording_done(hass)
@@ -173,17 +172,29 @@ async def test_incremental_update_after_gap(
     assert after["sum"] == pytest.approx(before["sum"] + 2.0 * 12)
 
 
-async def test_setup_without_session(
-    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
+@pytest.mark.parametrize(
+    ("error", "state"),
+    [
+        (AguasGoInvalidCredentialsError("x"), ConfigEntryState.SETUP_ERROR),
+        (AguasGoConnectionError("x"), ConfigEntryState.SETUP_RETRY),
+    ],
+)
+async def test_setup_login_errors(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_entry: MockConfigEntry,
+    error: Exception,
+    state: ConfigEntryState,
 ) -> None:
+    mock_client.login.side_effect = error
     await _setup(hass, mock_entry)
-    assert mock_entry.state is ConfigEntryState.SETUP_ERROR
-    flows = hass.config_entries.flow.async_progress()
-    assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
+    assert mock_entry.state is state
     mock_client.get_contracts.assert_not_called()
+    if state is ConfigEntryState.SETUP_ERROR:
+        flows = hass.config_entries.flow.async_progress()
+        assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 
 
-@pytest.mark.usefixtures("stored_session")
 @pytest.mark.parametrize(
     ("error", "state"),
     [
@@ -204,34 +215,25 @@ async def test_setup_errors(
     assert mock_entry.state is state
 
 
-@pytest.mark.usefixtures("stored_session")
-async def test_session_expires_later(
+async def test_login_rejected_later(
     hass: HomeAssistant,
     mock_client: MagicMock,
     mock_entry: MockConfigEntry,
     frozen_time: FrozenDateTimeFactory,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
     await _setup(hass, mock_entry)
-    mock_client.get_contracts.side_effect = AguasGoSessionExpiredError("x")
-    frozen_time.tick(timedelta(minutes=5))
+    mock_client.get_contracts.side_effect = AguasGoInvalidCredentialsError("x")
+    frozen_time.tick(timedelta(hours=2))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     flows = hass.config_entries.flow.async_progress()
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
-    # SESSION was created at 10:00 UTC, NOW is 10:30 UTC, plus 5 minutes.
-    assert "ended the session after 0.58 h" in caplog.text
-    diagnostics = await async_get_config_entry_diagnostics(hass, mock_entry)
-    assert diagnostics["last_session_hours"] == 0.58
 
 
-@pytest.mark.usefixtures("stored_session")
-async def test_multiple_contracts_and_alarm(
+async def test_selected_contract_and_alarm(
     hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
 ) -> None:
-    other = Contract(
-        reference="99/001", address="X", town="Y", status="Activo", selection_code="C2"
-    )
+    other = Contract(reference="99/001", address="X", town="Y", status="Activo", selection_code="")
     mock_client.get_contracts.return_value = [CONTRACT, other]
 
     history = serve_history(None)
@@ -242,14 +244,19 @@ async def test_multiple_contracts_and_alarm(
 
     mock_client.get_hourly_consumption.side_effect = serve
     await _setup(hass, mock_entry)
-    assert mock_client.select_contract.await_count >= 2
-    alarm = hass.states.get("binary_sensor.emivasa_valencia_99_001_continuous_night_consumption")
+    # Only the contract selected in the account (the first one) is used.
+    assert (
+        hass.states.get("binary_sensor.emivasa_valencia_99_001_continuous_night_consumption")
+        is None
+    )
+    alarm = hass.states.get(
+        "binary_sensor.emivasa_valencia_12345678_001_continuous_night_consumption"
+    )
     assert alarm is not None
     assert alarm.state == STATE_ON
     assert alarm.attributes["message"] == "Consumo nocturno"
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_contract_without_readings(
     hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
 ) -> None:
@@ -261,7 +268,6 @@ async def test_contract_without_readings(
     assert meter.state == "unknown"
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_backfill_failure_is_retried(
     hass: HomeAssistant,
     mock_client: MagicMock,
@@ -278,7 +284,6 @@ async def test_backfill_failure_is_retried(
     assert stats == {}
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_contract_removed(
     hass: HomeAssistant,
     mock_client: MagicMock,
@@ -287,7 +292,7 @@ async def test_contract_removed(
 ) -> None:
     await _setup(hass, mock_entry)
     mock_client.get_contracts.return_value = []
-    frozen_time.tick(timedelta(minutes=5))
+    frozen_time.tick(timedelta(hours=2))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     meter = hass.states.get("sensor.emivasa_valencia_12345678_001_meter_reading")
@@ -295,7 +300,6 @@ async def test_contract_removed(
     assert meter.state == "unavailable"
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_unload_and_remove(
     hass: HomeAssistant,
     mock_client: MagicMock,
@@ -310,7 +314,6 @@ async def test_unload_and_remove(
     assert session_store_key(UNIQUE_ID) not in hass_storage
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_diagnostics(
     hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
 ) -> None:
@@ -322,8 +325,8 @@ async def test_diagnostics(
     assert result["contracts"][0]["status"] == "Activo"
     assert result["authenticated"] is True
     assert result["cost_mode"] == "none"
-    assert result["session_age_hours"] == 0.5
-    assert result["last_session_hours"] is None
+    assert result["contract_reference_given"] is True
+    assert result["meter_calibrated"] is False
     assert result["invoices"] == []
 
 
@@ -359,7 +362,6 @@ async def _stat_name(hass: HomeAssistant) -> str:
     return str(meta[STAT_ID][1]["name"])
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_statistic_name_follows_language(
     hass: HomeAssistant,
     mock_client: MagicMock,
@@ -372,7 +374,7 @@ async def test_statistic_name_follows_language(
 
     # No new readings: the metadata (name) is still refreshed.
     hass.config.language = "es"
-    frozen_time.tick(timedelta(hours=1))
+    frozen_time.tick(timedelta(hours=2))
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     await async_wait_recording_done(hass)
@@ -415,7 +417,6 @@ async def _setup_with_options(
     return float((await _last_stat(hass))["sum"])
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_no_cost_by_default(
     hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
 ) -> None:
@@ -425,7 +426,6 @@ async def test_no_cost_by_default(
     mock_client.get_invoices.assert_not_called()
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_fixed_price_cost(
     hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
 ) -> None:
@@ -436,7 +436,6 @@ async def test_fixed_price_cost(
     mock_client.get_invoices.assert_not_called()
 
 
-@pytest.mark.usefixtures("stored_session")
 @pytest.mark.parametrize(("price", "per_liter"), [(None, 0.5), (3.0, 0.003)])
 async def test_invoice_cost(
     hass: HomeAssistant,
@@ -466,7 +465,7 @@ async def test_invoice_cost(
 
     # A new day published: only the new hours are added, invoices are not re-read.
     _history(mock_client, NOW + timedelta(hours=1))
-    frozen_time.tick(timedelta(hours=1))
+    frozen_time.tick(timedelta(hours=2))
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     await async_wait_recording_done(hass)
@@ -474,7 +473,6 @@ async def test_invoice_cost(
     assert mock_client.get_invoices.call_count == 1
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_new_invoice_recalculates_cost(
     hass: HomeAssistant,
     mock_client: MagicMock,
@@ -518,7 +516,6 @@ async def test_new_invoice_recalculates_cost(
     assert await _last_cost(hass) == pytest.approx(expected)
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_cost_option_change_rebuilds(
     hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
 ) -> None:
@@ -534,7 +531,6 @@ async def test_cost_option_change_rebuilds(
     assert await _last_cost(hass) == pytest.approx(liters / 1000 * 4.0)
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_cost_enabled_after_history(
     hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
 ) -> None:
@@ -551,7 +547,6 @@ async def test_cost_enabled_after_history(
     assert await _last_cost(hass) == pytest.approx(liters / 1000)
 
 
-@pytest.mark.usefixtures("stored_session")
 async def test_invoice_errors(
     hass: HomeAssistant,
     mock_client: MagicMock,
@@ -570,7 +565,7 @@ async def test_invoice_errors(
 
     # Next day the invoices are available again.
     mock_client.get_invoices.side_effect = None
-    frozen_time.tick(timedelta(hours=1))
+    frozen_time.tick(timedelta(hours=2))
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     await async_wait_recording_done(hass)
@@ -592,3 +587,145 @@ async def test_invoice_errors(
     await hass.async_block_till_done(wait_background_tasks=True)
     flows = hass.config_entries.flow.async_progress()
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
+
+
+# Migration and identifiers ----------------------------------------------------------
+
+
+async def test_migrate_from_website_version(
+    hass: HomeAssistant, mock_client: MagicMock, hass_storage: dict[str, Any]
+) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Emivasa (València) (user@example.com)",
+        unique_id=UNIQUE_ID,
+        data={CONF_SITE: SITE, "email": EMAIL, "password": PASSWORD},
+        version=1,
+    )
+    entry.add_to_hass(hass)
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, f"{SITE}_{REFERENCE}")}
+    )
+    key = session_store_key(UNIQUE_ID)
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": {"cookies": {}}}
+    _history(mock_client, NOW - timedelta(days=1))
+    await _setup(hass, entry)
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.version == 2
+    assert entry.data[CONF_CONTRACT] == REFERENCE
+    assert entry.data[CONF_CONTRACT_KEY] == REFERENCE
+    assert entry.data[CONF_APP_SITE] == "01"
+    assert len(entry.data[CONF_DEVICE_ID]) == 16
+    assert key not in hass_storage
+    assert hass.states.get("sensor.emivasa_valencia_12345678_001_meter_reading") is not None
+
+
+async def test_migrate_unknown_company(hass: HomeAssistant, mock_client: MagicMock) -> None:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"global_omnium:{EMAIL}",
+        data={CONF_SITE: "global_omnium", "email": EMAIL, "password": PASSWORD},
+        version=1,
+    )
+    entry.add_to_hass(hass)
+    await _setup(hass, entry)
+    assert entry.state is ConfigEntryState.MIGRATION_ERROR
+
+
+async def test_migrate_newer_version_refused(hass: HomeAssistant, mock_client: MagicMock) -> None:
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=UNIQUE_ID, data={}, version=3)
+    entry.add_to_hass(hass)
+    await _setup(hass, entry)
+    assert entry.state is ConfigEntryState.MIGRATION_ERROR
+
+
+async def test_contract_key_from_client(
+    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
+) -> None:
+    data = {k: v for k, v in mock_entry.data.items() if k not in (CONF_CONTRACT, CONF_CONTRACT_KEY)}
+    hass.config_entries.async_update_entry(mock_entry, data=data)
+    synthetic = Contract(
+        reference="S0123ABCDEF", address="X", town="Y", status="Activo", selection_code=""
+    )
+    mock_client.get_contracts.return_value = [synthetic]
+    _history(mock_client, NOW - timedelta(days=1))
+    await _setup(hass, mock_entry)
+    assert mock_entry.data[CONF_CONTRACT_KEY] == "S0123ABCDEF"
+    assert hass.states.get("sensor.emivasa_valencia_s0123abcdef_meter_reading") is not None
+
+
+async def test_meter_calibration(
+    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
+) -> None:
+    _history(mock_client, NOW - timedelta(days=1))
+    await _setup(hass, mock_entry)
+    entity = "sensor.emivasa_valencia_12345678_001_meter_reading"
+    state = hass.states.get(entity)
+    assert state is not None
+    assert state.state == "unknown"
+    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_COST_MODE: "none", "meter_reading": 500.0}
+    )
+    assert result["type"] == "create_entry"
+    await hass.async_block_till_done(wait_background_tasks=True)
+    state = hass.states.get(entity)
+    assert state is not None
+    assert float(state.state) == pytest.approx(500.0)
+    diagnostics = await async_get_config_entry_diagnostics(hass, mock_entry)
+    assert diagnostics["meter_calibrated"] is True
+
+
+async def test_setup_without_contracts(
+    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
+) -> None:
+    data = {k: v for k, v in mock_entry.data.items() if k != CONF_CONTRACT_KEY}
+    hass.config_entries.async_update_entry(mock_entry, data=data)
+    mock_client.get_contracts.return_value = []
+    await _setup(hass, mock_entry)
+    assert mock_entry.state is ConfigEntryState.SETUP_ERROR
+
+
+async def test_invoice_mode_keeps_cost_before_known_invoices(
+    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
+) -> None:
+    """The app lists about three years of invoices: older hours keep their cost."""
+    liters = await _setup_with_options(
+        hass, mock_entry, mock_client, {CONF_COST_MODE: COST_MODE_FIXED, CONF_PRICE: 1.0}
+    )
+    mock_client.get_billed_readings.return_value = [
+        BilledReading(
+            read_on=date(2026, 10, 1),
+            period="2026/5",
+            consumption_m3=0.06,
+            meter_reading_m3=None,
+            reading_type="",
+            remarks=None,
+        ),
+        BilledReading(
+            read_on=date(2026, 11, 1),
+            period="2026/6",
+            consumption_m3=0.062,
+            meter_reading_m3=None,
+            reading_type="",
+            remarks=None,
+        ),
+    ]
+    mock_client.get_invoices.return_value = [
+        Invoice(
+            number="",
+            concept="2026 6º Bimestre",
+            billing_period="2026/6",
+            issued_on=date(2026, 11, 4),
+            amount_eur=31.0,
+            status="Pagado",
+        )
+    ]
+    hass.config_entries.async_update_entry(mock_entry, options={CONF_COST_MODE: COST_MODE_INVOICES})
+    await hass.config_entries.async_reload(mock_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await async_wait_recording_done(hass)
+    # 1 Sep - 1 Oct (60 L) kept at 1 EUR/m3; 31 EUR for October (62 L); the rest
+    # estimated with that invoice's price (0.5 EUR/L).
+    expected = 0.06 + 31.0 + (liters - 60.0 - 62.0) * 0.5
+    assert await _last_cost(hass) == pytest.approx(expected)

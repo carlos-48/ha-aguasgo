@@ -1,4 +1,4 @@
-"""Shared helpers: HTTP session, client factory and persisted login sessions."""
+"""Shared helpers: HTTP session, client factory and persisted state."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.storage import Store
 
-from aguasgo import AguasGoAppClient, get_site
+from aguasgo import AguasGoAppClient
 
 from .const import COST_STORE_VERSION, DOMAIN, SESSION_STORE_VERSION
 
@@ -19,7 +19,6 @@ from .const import COST_STORE_VERSION, DOMAIN, SESSION_STORE_VERSION
 def async_create_http_session(hass: HomeAssistant) -> aiohttp.ClientSession:
     """Create an HTTP session for one client.
 
-    It has no cookie jar: every client manages the cookies of its own account.
     A new session is created for every config entry setup and every config flow
     because Home Assistant closes a session when the config entry that created
     it is unloaded (sharing one would break the other entries and reloads).
@@ -29,15 +28,19 @@ def async_create_http_session(hass: HomeAssistant) -> aiohttp.ClientSession:
 
 @callback
 def async_create_client(
-    hass: HomeAssistant, site_id: str, session_state: dict[str, Any] | None = None
+    hass: HomeAssistant,
+    app_site: str,
+    *,
+    device_id: str | None = None,
+    contract: str | None = None,
 ) -> AguasGoAppClient:
-    """Create an app client for a known site."""
-    client = AguasGoAppClient(
+    """Create a mobile app API client."""
+    return AguasGoAppClient(
+        app_site,
         session=async_create_http_session(hass),
+        device_id=device_id,
+        contract_reference=contract,
     )
-    if session_state:
-        client.import_session(session_state)
-    return client
 
 
 def build_unique_id(site_id: str, email: str) -> str:
@@ -46,43 +49,17 @@ def build_unique_id(site_id: str, email: str) -> str:
 
 
 def session_store_key(unique_id: str) -> str:
-    """Return the storage key of an account's session (no personal data in it)."""
+    """Return the storage key of the website session kept by versions before 2026.12.6."""
     digest = hashlib.sha256(unique_id.encode()).hexdigest()[:16]
     return f"{DOMAIN}.session_{digest}"
 
 
-class SessionStore:
-    """Private storage for the authenticated session of one account.
-
-    Sessions are kept outside the config entry because they change while the
-    integration runs and would otherwise rewrite ``core.config_entries``.
-    """
-
-    def __init__(self, hass: HomeAssistant, unique_id: str) -> None:
-        """Initialize the store."""
-        self._store: Store[dict[str, Any]] = Store(
-            hass, SESSION_STORE_VERSION, session_store_key(unique_id), private=True
-        )
-        self._last: dict[str, Any] | None = None
-
-    async def async_load(self) -> dict[str, Any] | None:
-        """Return the stored session, if any and valid."""
-        data = await self._store.async_load()
-        if not data or not isinstance(data, dict):
-            return None
-        self._last = data
-        return data
-
-    async def async_save(self, state: dict[str, Any]) -> None:
-        """Persist the session if it changed."""
-        if state != self._last:
-            self._last = state
-            await self._store.async_save(state)
-
-    async def async_remove(self) -> None:
-        """Delete the stored session."""
-        self._last = None
-        await self._store.async_remove()
+async def async_remove_legacy_session(hass: HomeAssistant, unique_id: str) -> None:
+    """Delete the website session stored by older versions (it held cookies)."""
+    store: Store[dict[str, Any]] = Store(
+        hass, SESSION_STORE_VERSION, session_store_key(unique_id), private=True
+    )
+    await store.async_remove()
 
 
 def cost_store_key(unique_id: str) -> str:

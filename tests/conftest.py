@@ -15,14 +15,22 @@ from aguasgo import (
     HourlyConsumption,
     HourlyReading,
     Invoice,
-    OtpChallenge,
+    Town,
 )
 from aguasgo.const import LOCAL_TZ
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.aguasgo.const import CONF_SITE, DOMAIN
-from custom_components.aguasgo.helpers import build_unique_id, session_store_key
+from custom_components.aguasgo.const import (
+    CONF_APP_SITE,
+    CONF_CONTRACT,
+    CONF_CONTRACT_KEY,
+    CONF_DEVICE_ID,
+    CONF_SITE,
+    CONF_TOWN,
+    DOMAIN,
+)
+from custom_components.aguasgo.helpers import build_unique_id
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
@@ -34,7 +42,20 @@ PASSWORD = "s3cret"
 SITE = "emivasa"
 REFERENCE = "12345678/001"
 UNIQUE_ID = build_unique_id(SITE, EMAIL)
-ENTRY_DATA = {CONF_SITE: SITE, CONF_EMAIL: EMAIL, CONF_PASSWORD: PASSWORD}
+ENTRY_DATA = {
+    CONF_SITE: SITE,
+    CONF_APP_SITE: "01",
+    CONF_TOWN: "VALÈNCIA",
+    CONF_EMAIL: EMAIL,
+    CONF_PASSWORD: PASSWORD,
+    CONF_DEVICE_ID: "0123456789abcdef",
+    CONF_CONTRACT: REFERENCE,
+    CONF_CONTRACT_KEY: REFERENCE,
+}
+TOWNS = [
+    Town(name="VALÈNCIA", town_code="010", site_code="01"),
+    Town(name="ÀGER", town_code="025", site_code="03"),
+]
 
 CONTRACT = Contract(
     reference=REFERENCE,
@@ -42,16 +63,6 @@ CONTRACT = Contract(
     town="VALÈNCIA",
     status="Activo",
     selection_code="CODE",
-)
-SESSION = {
-    "access_token": "abc",
-    "refresh_token": "def",
-    "uuid": "123456",
-    "model": "Pixel 8",
-    "authenticated_at": datetime(2026, 12, 19, 10, tzinfo=UTC).isoformat(),
-}
-CHALLENGE = OtpChallenge(
-    email=EMAIL, password=PASSWORD, login_use="u", user_token="u", state="s"
 )
 
 
@@ -132,10 +143,11 @@ def auto_enable_custom_integrations(recorder_mock: Any, enable_custom_integratio
 def mock_client() -> Generator[MagicMock]:
     """Return a mocked AguasGo app client used by the flow and the integration."""
     client = MagicMock(spec=AguasGoAppClient)
-    client.login.return_value = CHALLENGE
-    client.verify_otp.return_value = None
+    client.login.return_value = None
+    client.verify_contract.return_value = None
+    client.get_towns.return_value = TOWNS
     client.get_contracts.return_value = [CONTRACT]
-    client.export_session.return_value = SESSION
+    client.contract_reference = REFERENCE
     client.is_authenticated = True
     client.get_hourly_consumption.side_effect = serve_history(None)
     client.get_billed_readings.return_value = BILLED
@@ -143,6 +155,7 @@ def mock_client() -> Generator[MagicMock]:
     with (
         patch("custom_components.aguasgo.config_flow.async_create_client", return_value=client),
         patch("custom_components.aguasgo.async_create_client", return_value=client),
+        patch("custom_components.aguasgo.config_flow.AguasGoAppClient", return_value=client),
     ):
         yield client
 
@@ -155,13 +168,7 @@ def mock_entry(hass: HomeAssistant) -> MockConfigEntry:
         title="Emivasa (València) (user@example.com)",
         unique_id=UNIQUE_ID,
         data=ENTRY_DATA,
+        version=2,
     )
     entry.add_to_hass(hass)
     return entry
-
-
-@pytest.fixture
-def stored_session(hass_storage: dict[str, Any]) -> None:
-    """Pretend a session was stored by the config flow."""
-    key = session_store_key(UNIQUE_ID)
-    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": SESSION}

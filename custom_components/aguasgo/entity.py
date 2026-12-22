@@ -31,9 +31,11 @@ class AguasGoEntity(CoordinatorEntity[AguasGoCoordinator]):
         self._reference = reference
         device_id = f"{coordinator.site_id}_{reference}"
         self._attr_unique_id = f"{device_id}_{description.key}"
+        data = coordinator.data.contracts.get(reference)
+        shown = data.contract.reference if data is not None else reference
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device_id)},
-            name=f"{coordinator.site.name} {reference}",
+            name=f"{coordinator.site.name} {shown}",
             manufacturer=coordinator.site.name,
             model="Water supply contract",
             entry_type=DeviceEntryType.SERVICE,

@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import logging
+import secrets
 from typing import TYPE_CHECKING, Any
 
 import probatio
 from homeassistant.config_entries import (
-    SOURCE_REAUTH,
-    SOURCE_RECONFIGURE,
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
@@ -30,65 +29,53 @@ from homeassistant.helpers.selector import (
 )
 
 from aguasgo import (
-    SITES,
     AguasGoAppClient,
     AguasGoBlockedError,
     AguasGoConnectionError,
+    AguasGoContractNotFoundError,
     AguasGoError,
     AguasGoInvalidCredentialsError,
-    AguasGoInvalidOtpError,
-    AguasGoPasswordResetRequiredError,
     AguasGoServiceUnavailableError,
-    AguasGoTermsAcceptanceRequiredError,
-    OtpChallenge,
-    get_site,
+    AguasGoVerificationRequiredError,
+    Town,
 )
 
 from .const import (
-    CONF_CODE,
+    APP_SITE_COMPANY,
+    CONF_APP_SITE,
+    CONF_CONTRACT,
+    CONF_CONTRACT_KEY,
     CONF_COST_MODE,
+    CONF_DEVICE_ID,
+    CONF_METER_OFFSET,
+    CONF_METER_READING,
     CONF_PRICE,
     CONF_SITE,
+    CONF_TOWN,
     COST_MODE_FIXED,
     COST_MODE_NONE,
     COST_MODES,
+    DEFAULT_COMPANY,
     DOMAIN,
 )
-from .helpers import SessionStore, async_create_client, build_unique_id
+from .helpers import async_create_client, async_create_http_session, build_unique_id
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from .coordinator import AguasGoConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
 _PASSWORD_SELECTOR = TextSelector(
     TextSelectorConfig(type=TextSelectorType.PASSWORD, autocomplete="current-password")
 )
-
-USER_SCHEMA = probatio.Schema(
-    {
-        probatio.Required(CONF_SITE): SelectSelector(
-            SelectSelectorConfig(
-                options=[SelectOptionDict(value=site.id, label=site.name) for site in SITES],
-                mode=SelectSelectorMode.DROPDOWN,
-                sort=True,
-            )
-        ),
-        probatio.Required(CONF_EMAIL): TextSelector(
-            TextSelectorConfig(type=TextSelectorType.EMAIL, autocomplete="username")
-        ),
-        probatio.Required(CONF_PASSWORD): _PASSWORD_SELECTOR,
-    }
-)
+_CONTRACT_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT))
 PASSWORD_SCHEMA = probatio.Schema({probatio.Optional(CONF_PASSWORD): _PASSWORD_SELECTOR})
-NEW_PASSWORD_SCHEMA = probatio.Schema({probatio.Required(CONF_PASSWORD): _PASSWORD_SELECTOR})
-EMPTY_SCHEMA = probatio.Schema({})
-_PASSWORD_ERRORS = ("invalid_auth", "password_expired")
-CODE_SCHEMA = probatio.Schema(
+RECONFIGURE_SCHEMA = probatio.Schema(
     {
-        probatio.Required(CONF_CODE): TextSelector(
-            TextSelectorConfig(type=TextSelectorType.TEXT, autocomplete="one-time-code")
-        )
+        probatio.Optional(CONF_PASSWORD): _PASSWORD_SELECTOR,
+        probatio.Optional(CONF_CONTRACT): _CONTRACT_SELECTOR,
     }
 )
 OPTIONS_SCHEMA = probatio.Schema(
@@ -105,22 +92,29 @@ OPTIONS_SCHEMA = probatio.Schema(
                 min=0, max=100, step="any", mode=NumberSelectorMode.BOX, unit_of_measurement="€/m³"
             )
         ),
+        probatio.Optional(CONF_METER_READING): NumberSelector(
+            NumberSelectorConfig(
+                min=0,
+                max=1_000_000,
+                step="any",
+                mode=NumberSelectorMode.BOX,
+                unit_of_measurement="m³",
+            )
+        ),
     }
 )
 
-
 _ERROR_KEYS: tuple[tuple[type[AguasGoError], str], ...] = (
     (AguasGoInvalidCredentialsError, "invalid_auth"),
-    (AguasGoPasswordResetRequiredError, "password_expired"),
-    (AguasGoTermsAcceptanceRequiredError, "terms_required"),
-    (AguasGoInvalidOtpError, "invalid_code"),
+    (AguasGoVerificationRequiredError, "verification_required"),
+    (AguasGoContractNotFoundError, "contract_not_found"),
     (AguasGoBlockedError, "blocked"),
     (AguasGoConnectionError, "cannot_connect"),
     (AguasGoServiceUnavailableError, "cannot_connect"),
 )
 
 
-def _login_error(err: AguasGoError) -> str:
+def _error_key(err: AguasGoError) -> str:
     """Map a library error to a config flow error key."""
     for error_type, key in _ERROR_KEYS:
         if isinstance(err, error_type):
@@ -128,181 +122,202 @@ def _login_error(err: AguasGoError) -> str:
     return "unknown"
 
 
-class AguasGoConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Handle the AguasGo config flow (password + e-mailed verification code)."""
+def _user_schema(towns: list[Town]) -> probatio.Schema:
+    return probatio.Schema(
+        {
+            probatio.Required(CONF_TOWN): SelectSelector(
+                SelectSelectorConfig(
+                    options=[
+                        SelectOptionDict(value=f"{t.site_code}|{t.town_code}", label=t.name)
+                        for t in towns
+                    ],
+                    mode=SelectSelectorMode.DROPDOWN,
+                    sort=True,
+                )
+            ),
+            probatio.Required(CONF_EMAIL): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.EMAIL, autocomplete="username")
+            ),
+            probatio.Required(CONF_PASSWORD): _PASSWORD_SELECTOR,
+            probatio.Optional(CONF_CONTRACT): _CONTRACT_SELECTOR,
+        }
+    )
 
-    VERSION = 1
+
+class AguasGoConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Handle the AguasGo config flow (town, e-mail, password, optional contract)."""
+
+    VERSION = 2
     MINOR_VERSION = 1
 
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> AguasGoOptionsFlow:  # noqa: ARG004
-        """Return the options flow (water cost)."""
+        """Return the options flow (water cost and meter reading)."""
         return AguasGoOptionsFlow()
 
     def __init__(self) -> None:
         """Initialize the flow."""
-        self._site_id = ""
-        self._email = ""
-        self._password = ""
-        self._client: AguasGoAppClient | None = None
-        self._challenge: OtpChallenge | None = None
-        self._need_password = False
+        self._towns: list[Town] = []
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Ask for the site and the credentials."""
+        """Ask for the town, the credentials and, optionally, the contract reference."""
+        if not self._towns:
+            try:
+                self._towns = await AguasGoAppClient(
+                    "01", session=async_create_http_session(self.hass)
+                ).get_towns()
+            except AguasGoError:
+                _LOGGER.exception("Could not read the town list")
+                return self.async_abort(reason="cannot_connect")
         errors: dict[str, str] = {}
         if user_input is not None:
-            self._site_id = user_input[CONF_SITE]
-            self._email = user_input[CONF_EMAIL].strip()
-            self._password = user_input[CONF_PASSWORD]
-            await self.async_set_unique_id(build_unique_id(self._site_id, self._email))
+            site_code, town_code = user_input[CONF_TOWN].split("|", 1)
+            town = next(
+                t for t in self._towns if t.site_code == site_code and t.town_code == town_code
+            )
+            email = user_input[CONF_EMAIL].strip()
+            company = APP_SITE_COMPANY.get(site_code, DEFAULT_COMPANY)
+            await self.async_set_unique_id(build_unique_id(company, email))
             self._abort_if_unique_id_configured()
-            if (result := await self._async_start_login(errors)) is not None:
-                return result
+            data = {
+                CONF_SITE: company,
+                CONF_APP_SITE: site_code,
+                CONF_TOWN: town.name,
+                CONF_EMAIL: email,
+                CONF_PASSWORD: user_input[CONF_PASSWORD],
+                CONF_DEVICE_ID: secrets.token_hex(8),
+            }
+            if contract := (user_input.get(CONF_CONTRACT) or "").strip():
+                data[CONF_CONTRACT] = contract
+            client = await self._async_login(data, errors)
+            if client is not None:
+                try:
+                    contracts = await client.get_contracts()
+                except AguasGoError:
+                    _LOGGER.exception("Could not read the contracts")
+                    return self.async_abort(reason="cannot_connect")
+                if not contracts:
+                    return self.async_abort(reason="no_contracts")
+                data[CONF_CONTRACT_KEY] = contracts[0].reference
+                return self.async_create_entry(title=f"{town.name} ({email})", data=data)
         return self.async_show_form(
             step_id="user",
-            data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),
+            data_schema=self.add_suggested_values_to_schema(_user_schema(self._towns), user_input),
             errors=errors,
         )
 
-    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
-        """Start reauthentication when the session expired."""
-        self._site_id = entry_data[CONF_SITE]
-        self._email = entry_data[CONF_EMAIL]
-        self._password = entry_data[CONF_PASSWORD]
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:  # noqa: ARG002
+        """Start reauthentication when the login fails."""
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Send a new code with the stored password.
-
-        The password is only asked for when the site rejects the stored one.
-        """
+        """Retry the login; a new password is only needed if the old one is rejected."""
+        entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            if new_password := user_input.get(CONF_PASSWORD):
-                self._password = new_password
-            if (result := await self._async_start_login(errors)) is not None:
-                return result
-            self._need_password = self._need_password or errors["base"] in _PASSWORD_ERRORS
+            data = dict(entry.data)
+            if password := user_input.get(CONF_PASSWORD):
+                data[CONF_PASSWORD] = password
+            if await self._async_login(data, errors) is not None:
+                return self.async_update_reload_and_abort(entry, data=data)
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=NEW_PASSWORD_SCHEMA if self._need_password else EMPTY_SCHEMA,
+            data_schema=PASSWORD_SCHEMA,
             errors=errors,
-            description_placeholders={
-                "email": self._email,
-                "site": get_site(self._site_id).name,
-            },
+            description_placeholders={"email": entry.data[CONF_EMAIL]},
         )
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Change the password (and log in again)."""
-        entry = self._get_reconfigure_entry()
-        self._site_id = entry.data[CONF_SITE]
-        self._email = entry.data[CONF_EMAIL]
-        self._password = entry.data[CONF_PASSWORD]
-        return await self._async_step_password("reconfigure", user_input)
+        """Change the password or add, change or remove the contract reference.
 
-    async def _async_step_password(
-        self, step_id: str, user_input: dict[str, Any] | None
-    ) -> ConfigFlowResult:
+        Devices and statistics keep their IDs: only the shown reference changes.
+        """
+        entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            if new_password := user_input.get(CONF_PASSWORD):
-                self._password = new_password
-            if (result := await self._async_start_login(errors)) is not None:
-                return result
+            data = dict(entry.data)
+            if password := user_input.get(CONF_PASSWORD):
+                data[CONF_PASSWORD] = password
+            if contract := (user_input.get(CONF_CONTRACT) or "").strip():
+                data[CONF_CONTRACT] = contract
+            else:
+                data.pop(CONF_CONTRACT, None)
+            if await self._async_login(data, errors) is not None:
+                return self.async_update_reload_and_abort(entry, data=data)
         return self.async_show_form(
-            step_id=step_id,
-            data_schema=PASSWORD_SCHEMA,
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                RECONFIGURE_SCHEMA,
+                user_input or {CONF_CONTRACT: entry.data.get(CONF_CONTRACT, "")},
+            ),
             errors=errors,
-            description_placeholders={
-                "email": self._email,
-                "site": get_site(self._site_id).name,
-            },
+            description_placeholders={"email": entry.data[CONF_EMAIL]},
         )
 
-    async def _async_start_login(self, errors: dict[str, str]) -> ConfigFlowResult | None:
-        """Log in; return the next step, or ``None`` after filling ``errors``."""
-        self._client = async_create_client(self.hass, self._site_id)
+    async def _async_login(
+        self, data: dict[str, Any], errors: dict[str, str]
+    ) -> AguasGoAppClient | None:
+        """Log in (and check the contract reference); fill ``errors`` on failure."""
+        client = async_create_client(
+            self.hass,
+            data[CONF_APP_SITE],
+            device_id=data[CONF_DEVICE_ID],
+            contract=data.get(CONF_CONTRACT),
+        )
         try:
-            self._challenge = await self._client.login(self._email, self._password)
+            await client.login(data[CONF_EMAIL], data[CONF_PASSWORD])
+            if contract := data.get(CONF_CONTRACT):
+                await client.verify_contract(contract)
+        except AguasGoContractNotFoundError:
+            errors[CONF_CONTRACT] = "contract_not_found"
+            return None
         except AguasGoError as err:
-            errors["base"] = _login_error(err)
+            errors["base"] = _error_key(err)
             if errors["base"] == "unknown":
                 _LOGGER.exception("Unexpected error during login")
             return None
-        if self._challenge is None:
-            return await self._async_finish()
-        return await self.async_step_code()
-
-    async def async_step_code(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Ask for the verification code e-mailed by the site."""
-        errors: dict[str, str] = {}
-        if user_input is not None and self._client and self._challenge:
-            try:
-                await self._client.verify_otp(self._challenge, user_input[CONF_CODE])
-            except AguasGoError as err:
-                errors["base"] = _login_error(err)
-                if errors["base"] == "unknown":
-                    _LOGGER.exception("Unexpected error verifying the code")
-            else:
-                return await self._async_finish()
-        return self.async_show_form(
-            step_id="code",
-            data_schema=CODE_SCHEMA,
-            errors=errors,
-            description_placeholders={"email": self._email},
-        )
-
-    async def _async_finish(self) -> ConfigFlowResult:
-        """Store the session and create or update the entry."""
-        client = self._client
-        if client is None:  # pragma: no cover - set before any login step
-            return self.async_abort(reason="unknown")
-        try:
-            contracts = await client.get_contracts()
-        except AguasGoError:
-            _LOGGER.exception("Could not read the contracts")
-            return self.async_abort(reason="cannot_connect")
-        if not contracts:
-            return self.async_abort(reason="no_contracts")
-        unique_id = build_unique_id(self._site_id, self._email)
-        await SessionStore(self.hass, unique_id).async_save(client.export_session())
-        data = {CONF_SITE: self._site_id, CONF_EMAIL: self._email, CONF_PASSWORD: self._password}
-        if self.source == SOURCE_REAUTH:
-            return self.async_update_reload_and_abort(self._get_reauth_entry(), data=data)
-        if self.source == SOURCE_RECONFIGURE:
-            return self.async_update_reload_and_abort(self._get_reconfigure_entry(), data=data)
-        return self.async_create_entry(
-            title=f"{get_site(self._site_id).name} ({self._email})", data=data
-        )
+        return client
 
 
 class AguasGoOptionsFlow(OptionsFlowWithReload):
-    """Choose how the water cost is calculated."""
+    """Choose how the water cost is calculated and calibrate the meter reading."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Show the cost options."""
+        """Show the options."""
+        entry: AguasGoConfigEntry = self.config_entry
+        coordinator = getattr(entry, "runtime_data", None)
         errors: dict[str, str] = {}
         if user_input is not None:
             mode = user_input[CONF_COST_MODE]
             price = user_input.get(CONF_PRICE)
+            options: dict[str, Any] = {CONF_COST_MODE: mode}
+            if price:
+                options[CONF_PRICE] = float(price)
+            if CONF_METER_OFFSET in entry.options:
+                options[CONF_METER_OFFSET] = entry.options[CONF_METER_OFFSET]
+            reading = user_input.get(CONF_METER_READING)
             if mode == COST_MODE_FIXED and not price:
                 errors[CONF_PRICE] = "price_required"
-            else:
-                options: dict[str, Any] = {CONF_COST_MODE: mode}
-                if price:
-                    options[CONF_PRICE] = float(price)
+            elif reading is not None:
+                total = coordinator.total_liters if coordinator is not None else None
+                if total is None:
+                    errors[CONF_METER_READING] = "no_consumption_yet"
+                else:
+                    options[CONF_METER_OFFSET] = round(float(reading) - total / 1000, 4)
+            if not errors:
                 return self.async_create_entry(data=options)
+        suggested = dict(entry.options)
+        if coordinator is not None and coordinator.meter_index is not None:
+            suggested[CONF_METER_READING] = coordinator.meter_index
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                OPTIONS_SCHEMA, user_input or dict(self.config_entry.options)
+                OPTIONS_SCHEMA, user_input or suggested
             ),
             errors=errors,
         )

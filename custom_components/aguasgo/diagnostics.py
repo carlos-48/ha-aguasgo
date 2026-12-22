@@ -6,14 +6,23 @@ from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
-from homeassistant.util import dt as dt_util
+
+from .const import CONF_CONTRACT, CONF_CONTRACT_KEY, CONF_DEVICE_ID
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .coordinator import AguasGoConfigEntry
 
-TO_REDACT = {CONF_EMAIL, CONF_PASSWORD, "unique_id", "title"}
+TO_REDACT = {
+    CONF_EMAIL,
+    CONF_PASSWORD,
+    CONF_CONTRACT,
+    CONF_CONTRACT_KEY,
+    CONF_DEVICE_ID,
+    "unique_id",
+    "title",
+}
 
 
 async def async_get_config_entry_diagnostics(
@@ -27,12 +36,8 @@ async def async_get_config_entry_diagnostics(
         "entry": async_redact_data(entry.as_dict(), TO_REDACT),
         "authenticated": coordinator.client.is_authenticated,
         "history_import_running": coordinator.backfill_running,
-        "session_age_hours": (
-            round((dt_util.utcnow() - coordinator.session_started).total_seconds() / 3600, 2)
-            if coordinator.session_started and coordinator.client.is_authenticated
-            else None
-        ),
-        "last_session_hours": coordinator.last_session_hours,
+        "contract_reference_given": coordinator.client.contract_reference is not None,
+        "meter_calibrated": coordinator.meter_offset is not None,
         "refreshed_at": data.refreshed_at.isoformat() if data.refreshed_at else None,
         "cost_mode": coordinator.cost_mode,
         "invoices": [

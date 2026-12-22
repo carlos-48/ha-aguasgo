@@ -7,7 +7,30 @@ then `2026.12.1` for later fixes in the same month).
 
 ### Changed
 
-- Migrated from the unstable web session API to the Global Omnium mobile app API (`AguasGoAppClient`), utilizing RSA-encrypted credentials and automatic token renewal via `CompruebaRefresco` to eliminate daily re-authentications.
+- The integration now uses the API of the official mobile app instead of the
+  virtual office website: login needs only e-mail and password (no e-mailed
+  code) and the integration logs in again by itself when access expires, so
+  restarts, outages and the website's daily session resets no longer require
+  reauthentication.
+- Setup asks for the **town** (it selects the company) instead of the website.
+- Optional **contract number** in setup, checked against the account. Without
+  it a stable internal identifier is used. It can be added, changed or removed
+  later with **Reconfigure** without losing history.
+- Existing entries are migrated automatically: device, entities, statistics and
+  cost keep their IDs, and the stored website session is deleted.
+- **Meter reading**: the app API does not report the meter index, so the sensor
+  is calibrated once from the reading entered in the options and then follows
+  the imported consumption. Unknown until calibrated.
+- In invoice cost mode, hours older than the invoices the app lists (about three
+  years) keep the cost already imported.
+- Consumption is refreshed every 2 hours; hourly data keeps the repeated hour
+  when clocks go back.
+- Only the contract selected in the account is used (the app API works with one
+  contract at a time).
+
+### Removed
+
+- E-mailed login code, session keep-alive and session diagnostics.
 
 ## [2026.12.5] - 2026-12-20
 

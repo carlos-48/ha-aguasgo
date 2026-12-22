@@ -21,9 +21,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-    from aguasgo import HourlyReading
-
-    from .coordinator import AguasGoConfigEntry
+    from .coordinator import AguasGoConfigEntry, AguasGoCoordinator, ContractData
 
 PARALLEL_UPDATES = 0
 
@@ -32,12 +30,21 @@ PARALLEL_UPDATES = 0
 class AguasGoSensorEntityDescription(SensorEntityDescription):
     """Describes an AguasGo sensor."""
 
-    value_fn: Callable[[HourlyReading], float | datetime]
+    value_fn: Callable[[AguasGoCoordinator, ContractData], float | datetime | None]
 
 
-def _meter_index(reading: HourlyReading) -> float:
-    """Meter index at the end of the latest published hour (m³)."""
-    return round(reading.meter_reading_m3 + reading.consumption_liters / 1000, 4)
+def _meter_index(coordinator: AguasGoCoordinator, data: ContractData) -> float | None:  # noqa: ARG001
+    """Meter index at the end of the latest published hour (m³).
+
+    The app API does not report the meter index: it is the imported consumption
+    plus the offset calibrated from a reading entered in the options.
+    """
+    return coordinator.meter_index
+
+
+def _last_reading(coordinator: AguasGoCoordinator, data: ContractData) -> datetime | None:  # noqa: ARG001
+    """End of the latest published hour."""
+    return data.latest.start + timedelta(hours=1) if data.latest else None
 
 
 SENSORS: tuple[AguasGoSensorEntityDescription, ...] = (
@@ -54,7 +61,7 @@ SENSORS: tuple[AguasGoSensorEntityDescription, ...] = (
         translation_key="last_reading",
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda reading: reading.start + timedelta(hours=1),
+        value_fn=_last_reading,
     ),
 )
 
@@ -82,6 +89,6 @@ class AguasGoSensor(AguasGoEntity, SensorEntity):
     def native_value(self) -> float | datetime | None:
         """Return the sensor value."""
         data = self.contract_data
-        if data is None or data.latest is None:
+        if data is None:
             return None
-        return self.entity_description.value_fn(data.latest)
+        return self.entity_description.value_fn(self.coordinator, data)

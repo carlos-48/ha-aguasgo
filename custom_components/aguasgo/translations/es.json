@@ -2,65 +2,58 @@
   "config": {
     "step": {
       "user": {
-        "title": "Oficina Virtual de Global Omnium",
-        "description": "Elige la web en la que entras a tu Oficina Virtual del agua (en la ciudad de València es Emivasa). Después de este paso la web te enviará un código de verificación por e-mail.",
+        "title": "Compañía de agua de Global Omnium",
+        "description": "Elige tu municipio e introduce el e-mail y la contraseña con los que entras en la app o la Oficina Virtual de tu compañía de agua.",
         "data": {
-          "site": "Web de la compañía de agua",
+          "town": "Municipio",
           "email": "E-mail",
-          "password": "Contraseña"
+          "password": "Contraseña",
+          "contract": "Número de contrato (opcional)"
         },
         "data_description": {
-          "site": "Las cuentas son de una sola web: las credenciales de otra se rechazan.",
-          "email": "E-mail con el que entras en la Oficina Virtual.",
-          "password": "Contraseña de la Oficina Virtual."
-        }
-      },
-      "code": {
-        "title": "Código de verificación",
-        "description": "Introduce el código de 6 dígitos que la web acaba de enviar a {email}.",
-        "data": {
-          "code": "Código de verificación"
-        },
-        "data_description": {
-          "code": "Código recibido por e-mail. Caduca a los pocos minutos."
+          "town": "El municipio del suministro: determina la compañía (en la ciudad de València, Emivasa).",
+          "email": "E-mail de tu cuenta.",
+          "password": "Contraseña de tu cuenta.",
+          "contract": "Opcional. Lo ves en la app, en la Oficina Virtual o en la factura (p. ej. 12345678/001). Se comprueba al guardar y sirve para identificar el suministro con su número real en Home Assistant. Si no lo indicas, se usa un identificador interno y todo funciona igual. Puedes añadirlo más tarde en Reconfigurar."
         }
       },
       "reauth_confirm": {
         "title": "Volver a iniciar sesión",
-        "description": "La sesión de {email} en {site} ha caducado. Pulsa Enviar para recibir un código nuevo por e-mail. Solo se te pedirá la contraseña si la web rechaza la guardada.",
+        "description": "La compañía ha rechazado el inicio de sesión de {email}. Pulsa Enviar para reintentarlo con la contraseña guardada, o escribe la nueva si la has cambiado.",
         "data": {
           "password": "Contraseña"
         },
         "data_description": {
-          "password": "La contraseña actual de la Oficina Virtual."
+          "password": "Déjala vacía para reintentar con la guardada."
         }
       },
       "reconfigure": {
-        "title": "Cambiar contraseña",
-        "description": "Actualiza la contraseña de {email} en {site}. Se enviará un nuevo código de verificación por e-mail.",
+        "title": "Reconfigurar",
+        "description": "Cambia la contraseña de {email} o añade, cambia o quita el número de contrato. El historial y las entidades se mantienen.",
         "data": {
-          "password": "Contraseña"
+          "password": "Contraseña",
+          "contract": "Número de contrato (opcional)"
         },
         "data_description": {
-          "password": "Déjala vacía para mantener la guardada."
+          "password": "Déjala vacía para mantener la guardada.",
+          "contract": "Se comprueba al guardar. Solo cambia el número que se muestra; el historial no cambia. Déjalo vacío para quitarlo."
         }
       }
     },
     "error": {
-      "invalid_auth": "E-mail o contraseña no válidos para esta web.",
-      "password_expired": "La web exige una contraseña nueva. Cámbiala en la web e introdúcela aquí.",
-      "terms_required": "La web exige aceptar nuevos términos y condiciones. Entra una vez en la web, acéptalos y vuelve a intentarlo.",
-      "invalid_code": "El código de verificación es incorrecto o ha caducado.",
-      "blocked": "La web está rechazando peticiones. Espera un rato y vuelve a intentarlo.",
-      "cannot_connect": "No se ha podido conectar con la web.",
+      "invalid_auth": "E-mail o contraseña no válidos.",
+      "verification_required": "La compañía pide un código de verificación por e-mail, algo que esta versión aún no admite. Avisa en el repositorio de la integración.",
+      "contract_not_found": "Ese número de contrato no pertenece a esta cuenta.",
+      "blocked": "La compañía está rechazando peticiones. Espera un rato y vuelve a intentarlo.",
+      "cannot_connect": "No se ha podido conectar con la compañía.",
       "unknown": "Error inesperado."
     },
     "abort": {
       "already_configured": "Esta cuenta ya está configurada.",
       "reauth_successful": "Sesión iniciada de nuevo correctamente.",
-      "reconfigure_successful": "Contraseña actualizada correctamente.",
+      "reconfigure_successful": "Configuración actualizada correctamente.",
       "no_contracts": "La cuenta no tiene contratos de suministro.",
-      "cannot_connect": "No se ha podido conectar con la web."
+      "cannot_connect": "No se ha podido conectar con la compañía."
     }
   },
   "entity": {
@@ -84,30 +77,36 @@
     }
   },
   "exceptions": {
-    "session_expired": {
-      "message": "La sesión en la web de la compañía de agua ha caducado; vuelve a iniciar sesión."
+    "login_failed": {
+      "message": "No se ha podido iniciar sesión en la compañía de agua: {error}"
     },
     "update_failed": {
-      "message": "Error al comunicar con la web de la compañía de agua: {error}"
+      "message": "Error al comunicar con la compañía de agua: {error}"
+    },
+    "no_contracts": {
+      "message": "La cuenta no tiene contratos de suministro."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Coste del agua",
+        "title": "Coste del agua y lectura del contador",
         "description": "Elige cómo calcular el coste para el panel de Energía. Home Assistant no permite poner un precio a esta estadística, así que la integración crea una estadística de coste aparte («Coste del agua …») que debes elegir como coste en la fuente de agua del panel.",
         "data": {
           "cost_mode": "Cálculo del coste",
-          "price": "Precio por m³"
+          "price": "Precio por m³",
+          "meter_reading": "Lectura actual del contador"
         },
         "data_description": {
           "cost_mode": "Con facturas, el importe de cada factura (cuotas fijas e impuestos incluidos) se reparte entre las horas de su periodo de facturación (mensual, bimestral o trimestral, según tu compañía) según lo consumido; lo aún no facturado se estima y se corrige al llegar la factura.",
-          "price": "Obligatorio con precio fijo. Con facturas, se usa para estimar lo aún no facturado (vacío: precio medio de la factura más cercana)."
+          "price": "Obligatorio con precio fijo. Con facturas, se usa para estimar lo aún no facturado (vacío: precio medio de la factura más cercana).",
+          "meter_reading": "Opcional. La compañía no publica la lectura del contador: escribe la que marca hoy tu contador y la integración la mantendrá sumando el consumo. Ajústala cuando quieras."
         }
       }
     },
     "error": {
-      "price_required": "Indica un precio mayor que cero."
+      "price_required": "Indica un precio mayor que cero.",
+      "no_consumption_yet": "Todavía no hay consumo importado; vuelve a intentarlo cuando aparezcan los datos."
     }
   },
   "selector": {
