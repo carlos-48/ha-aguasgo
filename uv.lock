@@ -27,16 +27,17 @@ wheels = [
 
 [[package]]
 name = "aguasgo-py"
-version = "2026.12.1"
+version = "2026.12.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
+    { name = "cryptography" },
     { name = "tzdata", marker = "sys_platform == 'win32'" },
     { name = "yarl" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/26/3f/05c7dba52785d29c53a60343c0765139a3f291687e0dfca3c50ab8f28682/aguasgo_py-2026.12.1.tar.gz", hash = "sha256:6b39c74f8500a9ed0939a65db4053376e79d00e77fad049e6900b2f950cac878", size = 31229, upload-time = "2026-12-19T17:48:26.313Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/75/37/f0b6cb29df537e430077bafe2944a8b04b65c8d66327e08b6d654497617e/aguasgo_py-2026.12.3.tar.gz", hash = "sha256:b9bbbcd51349f1ac568018fbd128f000889b73d00377053839856926c3ad8c2a", size = 42372, upload-time = "2026-12-22T20:25:56.625Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8e/30/60dcec489c97f83fefbe6fdcb1859bec6f5e6008966b0e1ef097c73f0611/aguasgo_py-2026.12.1-py3-none-any.whl", hash = "sha256:c6fa1bb4e69419e94c8ad155cb67db39ffe40fef3f20867b665169f74530a9bc", size = 23289, upload-time = "2026-12-19T17:48:25.269Z" },
+    { url = "https://files.pythonhosted.org/packages/f7/b5/f0be57bcc2aff4694134d5ef50cd4ef4b0f4a99a485d99d4e84feba791a7/aguasgo_py-2026.12.3-py3-none-any.whl", hash = "sha256:6498788f7fd67e5ee80896881c1b657fd07a6f96068f67628107d4a8a177675f", size = 31759, upload-time = "2026-12-22T20:25:55.45Z" },
 ]
 
 [[package]]
@@ -1225,7 +1226,7 @@ wheels = [
 
 [[package]]
 name = "ha-aguasgo"
-version = "2026.12.5"
+version = "2026.12.6"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -1241,7 +1242,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "aguasgo-py", specifier = "==2026.12.1" },
+    { name = "aguasgo-py", specifier = "==2026.12.3" },
     { name = "mypy", specifier = ">=1.15" },
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pytest-homeassistant-custom-component", specifier = "==0.13.375" },
