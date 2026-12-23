@@ -1,54 +1,98 @@
 name: Home Assistant compatibility
 
-# The CI uses the current Home Assistant. This also tests the oldest supported
-# version and the one in development, to know about changes before users do.
+# The CI uses the Home Assistant version in uv.lock. This tests the others:
+# - The beta and the release of each month, the day after they come out: betas on
+#   the last Wednesday of the month and releases on the first one.
+# - The oldest supported version, only when the code or its tests change.
 on:
   schedule:
-    - cron: "41 4 * * 1"
+    - cron: "41 4 * * 4"
+  push:
+    branches: [main]
+    paths:
+      - "custom_components/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - ".github/workflows/compatibility.yml"
+  pull_request:
+    paths:
+      - "custom_components/**"
+      - "tests/**"
+      - "pyproject.toml"
+      - ".github/workflows/compatibility.yml"
   workflow_dispatch:
+    inputs:
+      version:
+        description: Home Assistant to test (branch of home-assistant/core, or oldest)
+        type: choice
+        default: dev
+        options: [dev, rc, master, oldest]
 
 permissions:
   contents: read
 
 jobs:
-  test:
-    name: Tests (${{ matrix.name }})
+  plan:
+    name: Choose the version
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: oldest supported
-            packages: pytest-homeassistant-custom-component==0.13.375
-          - name: development
-            packages: ./core ./core/packages/pytest-homeassistant
+    outputs:
+      version: ${{ steps.choose.outputs.version }}
+    steps:
+      - id: choose
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT: ${{ inputs.version }}
+        run: |
+          case "$EVENT" in
+            workflow_dispatch) version=$INPUT ;;
+            schedule)
+              if [ "$(date -u -d yesterday +%-d)" -le 7 ]; then version=master
+              elif [ "$(date -u -d '+6 days' +%-d)" -le 7 ]; then version=rc
+              else version=
+              fi ;;
+            *) version=oldest ;;
+          esac
+          echo "Version: ${version:-none this week}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Tests (${{ needs.plan.outputs.version }})
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: matrix.name == 'development'
+        if: env.VERSION != 'oldest'
         with:
           repository: home-assistant/core
-          ref: dev
+          ref: ${{ env.VERSION }}
           path: core
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.14"
       - name: Install Home Assistant
-        env:
-          PACKAGES: ${{ matrix.packages }}
         run: |
+          if [ "$VERSION" = oldest ]; then
+            packages="pytest-homeassistant-custom-component==0.13.375"
+          else
+            packages="./core ./core/packages/pytest-homeassistant"
+          fi
           uv venv
           library=$(python3 -c "import json;print(json.load(open('custom_components/aguasgo/manifest.json'))['requirements'][0])")
           # shellcheck disable=SC2086
-          uv pip install $PACKAGES "$library" pytest-timeout
+          uv pip install $packages "$library" pytest-timeout
           # The test fixtures need the exact versions these integrations pin.
           components=.venv/lib/python3.14/site-packages/homeassistant/components
           jq -r '.requirements[]' $components/{recorder,bluetooth}/manifest.json > requirements-ha.txt
           uv pip install -r requirements-ha.txt
+          .venv/bin/python -c "import homeassistant.const as c; print('Testing Home Assistant', c.__version__)"
       - name: Use the test package of older versions
-        if: matrix.name == 'oldest supported'
+        if: env.VERSION == 'oldest'
         run: sed -i 's/pytest_homeassistant/pytest_homeassistant_custom_component/' tests/*.py
       - run: .venv/bin/python -m pytest --timeout=120 -W "error:.*aguasgo.*:DeprecationWarning"
