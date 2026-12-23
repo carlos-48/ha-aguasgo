@@ -22,7 +22,7 @@ from aguasgo import (
 )
 from aguasgo.const import LOCAL_TZ
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.aguasgo.const import (
     CONF_APP_SITE,
@@ -58,6 +58,7 @@ ENTRY_DATA = {
 TOWNS = [
     Town(name="VALÈNCIA", town_code="010", site_code="01"),
     Town(name="ÀGER", town_code="025", site_code="03"),
+    Town(name="TERUEL", town_code="001", site_code="09"),
 ]
 
 CONTRACT = Contract(

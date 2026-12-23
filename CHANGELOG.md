@@ -3,6 +3,21 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.9] - 2026-12-23
+
+### Fixed
+
+- The website of Aguas de Valencia, Egevasa, Aigües de Catalunya, Sastesa and
+  Global Omnium Inversiones is now used for their towns: the generic one was
+  used, where their customers have no account, so the synchronization with the
+  e-mailed code could not work.
+- Towns whose company has no known website skip the code step.
+
+### Added
+
+- Category and connectivity in the manifest, shown in the Marketplace.
+- Weekly tests with the oldest supported and the next Home Assistant versions.
+
 ## [2026.12.8] - 2026-12-23
 
 ### Fixed

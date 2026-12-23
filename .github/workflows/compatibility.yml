@@ -1,0 +1,53 @@
+name: Home Assistant compatibility
+
+# The CI uses the current Home Assistant. This also tests the oldest supported
+# version and the one in development, to know about changes before users do.
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: oldest supported
+            packages: pytest-homeassistant-custom-component==0.13.375
+          - name: development
+            packages: ./core ./core/packages/pytest-homeassistant
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.name == 'development'
+        with:
+          repository: home-assistant/core
+          ref: dev
+          path: core
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"
+      - name: Install Home Assistant
+        env:
+          PACKAGES: ${{ matrix.packages }}
+        run: |
+          uv venv
+          library=$(python3 -c "import json;print(json.load(open('custom_components/aguasgo/manifest.json'))['requirements'][0])")
+          # shellcheck disable=SC2086
+          uv pip install $PACKAGES "$library" pytest-timeout
+          recorder=$(.venv/bin/python -c "import json,homeassistant,pathlib;print(*json.loads((pathlib.Path(homeassistant.__file__).parent/'components/recorder/manifest.json').read_text())['requirements'])")
+          # shellcheck disable=SC2086
+          uv pip install $recorder
+      - name: Use the test package of older versions
+        if: matrix.name == 'oldest supported'
+        run: sed -i 's/pytest_homeassistant/pytest_homeassistant_custom_component/' tests/*.py
+      - run: .venv/bin/python -m pytest --timeout=120 -W "error:.*aguasgo.*:DeprecationWarning"

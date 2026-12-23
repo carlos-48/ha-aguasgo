@@ -8,23 +8,24 @@
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
 
 Integración no oficial que lleva a Home Assistant el consumo de agua que tu
-contador inteligente publica en la **Oficina Virtual de Global Omnium**
+contador inteligente publica en la app y la **Oficina Virtual de Global Omnium**
 (Emivasa – València ciudad, Aguas de Valencia, Egevasa, Aigües de Sagunt y el
 resto de empresas del grupo). Usa la librería
 [`aguasgo-py`](https://github.com/carlos-48/aguasgo-py).
 
 > *English: unofficial Home Assistant integration for the Global Omnium water
-> virtual office (Spain). It imports hourly water consumption into the Energy
+> app and virtual office (Spain). It imports hourly water consumption into the Energy
 > dashboard. The UI is translated to English and Spanish.*
 
 No está afiliada a Global Omnium. Solo **lee** datos: nunca modifica nada de tu cuenta.
 
 ## Compañías compatibles
 
-Funciona con las webs del grupo **Global Omnium** que comparten la misma
-Oficina Virtual. Todas tienen el mismo acceso en dos pasos (comprobado); con una
-cuenta real solo se ha probado Emivasa. En la configuración
-solo tienes que elegir tu municipio:
+Funciona con las compañías del grupo **Global Omnium** cuyos clientes usan la
+app *Global Omnium*. En la configuración solo tienes que elegir tu
+**municipio** (hay 288). Con una cuenta real solo se ha probado **Emivasa**;
+si usas otra, cuenta en una
+[incidencia](https://github.com/carlos-48/ha-aguasgo/issues) cómo te ha ido.
 
 | Compañía | Web | Zona |
 | --- | --- | --- |
@@ -34,18 +35,17 @@ solo tienes que elegir tu municipio:
 | **Aigües de Sagunt** | [aiguesdesagunt.es](https://www.aiguesdesagunt.es) | Sagunto / Sagunt |
 | **Aguas de Chiva** | [aguasdechiva.es](https://www.aguasdechiva.es) | Chiva |
 | **Aigües d'Altea** | [aguasdealtea.es](https://www.aguasdealtea.es) | Altea |
-| **Aigües d'Ondara** | [aiguesondara.globalomnium.com](https://aiguesondara.globalomnium.com) | Ondara |
 | **Aigües de Morella** | [aiguesdemorella.es](https://www.aiguesdemorella.es) | Morella |
 | **Aigües de Tortosa** | [aiguesdetortosa.cat](https://www.aiguesdetortosa.cat) | Tortosa |
 | **Aigües de Catalunya** | [aigües.cat](https://www.xn--aiges-mva.cat) | Catalunya |
 | **Aigües Malgrat** | [aiguesmalgrat.cat](https://www.aiguesmalgrat.cat) | Malgrat de Mar |
 | **Aigües d'Altafulla** | [aiguesaltafulla.cat](https://www.aiguesaltafulla.cat) | Altafulla |
-| **Sastesa** | [sastesa.es](https://www.sastesa.es) | — |
-| **Global Omnium** | [globalomnium.com](https://www.globalomnium.com) | Clientes del grupo |
-| **Global Omnium Inversiones** | [globalomniuminversiones.com](https://www.globalomniuminversiones.com) | — |
+| **Sastesa** | [sastesa.es](https://www.sastesa.es) | Monreal del Campo, Oliete y Villarquemado (Teruel) |
+| **Global Omnium** | [globalomnium.com](https://www.globalomnium.com) | Otros municipios del grupo |
+| **Global Omnium Inversiones** | [globalomniuminversiones.com](https://www.globalomniuminversiones.com) | Otros municipios del grupo |
 
-Si tu compañía usa la misma Oficina Virtual (`/VirtualOffice/Login`) y no está
-en la lista, abre una [incidencia](https://github.com/carlos-48/ha-aguasgo/issues).
+En **Teruel** y sus barrios y en **Campillo de Altobuey** la integración funciona
+solo con la app: sin código, sin lectura del contador y con menos facturas antiguas.
 
 *Palabras clave: contador de agua, consumo de agua, agua Valencia, Emivasa,
 Aguas de Valencia, Egevasa, Global Omnium, Oficina Virtual, lectura del contador,
@@ -75,7 +75,7 @@ water meter, Spain.*
 
 1. Pulsa el botón de arriba, o ve a **Ajustes → Marketplace → Añadir desde
    enlace** y escribe `carlos-48/ha-aguasgo` (tipo **Integración**).
-2. Instala **AguasGo (Global Omnium)** y reinicia Home Assistant.
+2. Instala **AguasGo (Global Omnium)**. Se abre directamente su configuración.
 
 ### HACS (Home Assistant 2026.10)
 
@@ -159,7 +159,7 @@ se recalcula todo el histórico automáticamente.
 | Cuotas fijas e impuestos | — | Solo si los incluyes en el precio | Incluidos |
 | Coste de una hora sin consumo | — | 0 € | 0 € (las cuotas se reparten entre las horas con consumo) |
 | Total de cada periodo de facturación | — | Aproximado | Igual que la factura |
-| Datos que lee de la web | — | Ninguno | Facturas y lecturas facturadas (una vez al día) |
+| Datos que consulta | — | Ninguno | Facturas y lecturas facturadas (una vez al día) |
 | Lo aún no facturado | — | — | Estimado y corregido al llegar la factura |
 
 - **Sin coste**: si solo te interesa el consumo.
@@ -266,8 +266,8 @@ logger:
 
 ## Desinstalación
 
-Elimina la integración desde **Dispositivos y servicios**; la sesión guardada
-se borra. Las estadísticas importadas se conservan en el historial; puedes
+Elimina la integración desde **Dispositivos y servicios**; los datos guardados
+(credenciales y facturas) se borran. Las estadísticas importadas se conservan en el historial; puedes
 borrarlas desde **Herramientas para desarrolladores → Estadísticas**.
 
 ## Licencia

@@ -25,11 +25,11 @@ from homeassistant.components.recorder.statistics import get_last_statistics, ge
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.helpers import device_registry as dr
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     async_fire_time_changed,
 )
-from pytest_homeassistant_custom_component.components.recorder.common import (
+from pytest_homeassistant.components.recorder.common import (
     async_wait_recording_done,
 )
 
@@ -656,8 +656,8 @@ async def test_migrate_from_website_version(
 async def test_migrate_unknown_company(hass: HomeAssistant, mock_client: MagicMock) -> None:
     entry = MockConfigEntry(
         domain=DOMAIN,
-        unique_id=f"global_omnium:{EMAIL}",
-        data={CONF_SITE: "global_omnium", "email": EMAIL, "password": PASSWORD},
+        unique_id=f"aigues_ondara:{EMAIL}",
+        data={CONF_SITE: "aigues_ondara", "email": EMAIL, "password": PASSWORD},
         version=1,
     )
     entry.add_to_hass(hass)

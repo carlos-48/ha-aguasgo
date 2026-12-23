@@ -33,18 +33,24 @@ COST_MODE_INVOICES: Final = "invoices"
 COST_MODES: Final = (COST_MODE_NONE, COST_MODE_FIXED, COST_MODE_INVOICES)
 
 APP_SITE_COMPANY: Final[dict[str, str]] = {
+    "00": "aguas_valencia",
     "01": "emivasa",
+    "02": "egevasa",
+    "03": "aigues_catalunya",
     "05": "aigues_sagunt",
     "08": "aguas_altea",
     "10": "aigues_tortosa",
     "14": "aigues_altafulla",
+    "15": "sastesa",
     "17": "aigues_morella",
     "20": "aigues_malgrat",
     "21": "aguas_chiva",
+    "98": "global_omnium_inversiones",
+    "99": "global_omnium",
 }
-"""Company of the app site codes that belong to a single known company.
+"""Company website of each app site code (every website states its own code).
 
-Other site codes use the generic ``global_omnium`` company.
+Towns with other codes have no known website: they are set up with the app only.
 """
 COMPANY_APP_SITE: Final = {company: code for code, company in APP_SITE_COMPANY.items()}
 DEFAULT_COMPANY: Final = "global_omnium"

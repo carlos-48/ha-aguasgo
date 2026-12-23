@@ -48,7 +48,7 @@ if TYPE_CHECKING:
     from collections.abc import Generator
 
     from homeassistant.core import HomeAssistant
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
 USER_INPUT = {CONF_TOWN: "01|010", CONF_EMAIL: f" {EMAIL} ", CONF_PASSWORD: PASSWORD}
 
@@ -131,8 +131,19 @@ async def test_flow_without_code(
     assert CONF_CONTRACT not in data
     assert CONF_METER_ANCHOR not in data
     assert data[CONF_CONTRACT_KEY] == "S0123ABCDEF"
-    assert data[CONF_SITE] == "global_omnium"
+    assert data[CONF_SITE] == "aigues_catalunya"
     mock_web.verify_otp.assert_not_called()
+
+
+async def test_town_without_website(
+    hass: HomeAssistant, mock_client: MagicMock, mock_web: MagicMock
+) -> None:
+    """Towns whose company has no known website are set up with the app only."""
+    result = await _configure(hass, await _start(hass), {**USER_INPUT, CONF_TOWN: "09|001"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_SITE] == "global_omnium"
+    assert result["data"][CONF_CONTRACT_KEY] == "S0123ABCDEF"
+    mock_web.login.assert_not_called()
 
 
 async def test_website_login_without_code(

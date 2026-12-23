@@ -1,6 +1,6 @@
 [project]
 name = "ha-aguasgo"
-version = "2026.12.8"
+version = "2026.12.9"
 description = "Home Assistant integration for Global Omnium water consumption."
 readme = "README.md"
 license = "MIT"
@@ -12,15 +12,14 @@ dev = [
     "aguasgo-py==2026.12.3",
     "mypy>=1.15",
     "pre-commit>=4.0",
-    "pytest-homeassistant-custom-component==0.13.375",
+    "pytest-cov>=7.0",
+    "pytest-homeassistant==2026.12.3",
+    "pytest-timeout>=2.4",
     "ruff>=0.11",
 ]
 
 [tool.uv]
 package = false
-# Test-only environment: homeassistant 2026.10.4 (pulled in by
-# pytest-homeassistant-custom-component) pins a Pillow with known advisories.
-override-dependencies = ["pillow>=13.0.0"]
 
 [tool.ruff]
 target-version = "py314"
@@ -60,14 +59,14 @@ files = ["custom_components", "tests", "scripts"]
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["pytest_homeassistant_custom_component.*"]
+module = ["pytest_homeassistant.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
-addopts = "--strict-markers -ra"
+addopts = "--strict-markers -ra -p no:respx"
 
 [tool.coverage.run]
 branch = true

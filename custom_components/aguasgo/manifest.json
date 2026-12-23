@@ -1,14 +1,29 @@
 {
   "domain": "aguasgo",
   "name": "AguasGo (Global Omnium)",
-  "codeowners": ["@carlos-48"],
+  "categories": [
+    "water.meters_leak_detection",
+    "energy.meters_monitoring"
+  ],
+  "codeowners": [
+    "@carlos-48"
+  ],
   "config_flow": true,
-  "dependencies": ["recorder"],
+  "connectivity": [
+    "cloud"
+  ],
+  "dependencies": [
+    "recorder"
+  ],
   "documentation": "https://github.com/carlos-48/ha-aguasgo",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/carlos-48/ha-aguasgo/issues",
-  "loggers": ["aguasgo"],
-  "requirements": ["aguasgo-py==2026.12.3"],
-  "version": "2026.12.8"
+  "loggers": [
+    "aguasgo"
+  ],
+  "requirements": [
+    "aguasgo-py==2026.12.3"
+  ],
+  "version": "2026.12.9"
 }

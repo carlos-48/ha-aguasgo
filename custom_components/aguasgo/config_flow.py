@@ -296,7 +296,9 @@ class AguasGoConfigFlow(ConfigFlow, domain=DOMAIN):
     # Website synchronization (optional) -----------------------------------------------
 
     async def _async_start_web(self) -> ConfigFlowResult:
-        """Log in to the website, which e-mails a code."""
+        """Log in to the website, which e-mails a code (if the town has a website)."""
+        if self._data[CONF_APP_SITE] not in APP_SITE_COMPANY:
+            return self._async_finish()
         self._web = async_create_web_client(self.hass, self._data[CONF_SITE])
         try:
             self._challenge = await self._web.login(
