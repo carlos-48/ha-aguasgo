@@ -14,6 +14,10 @@ then `2026.12.1` for later fixes in the same month).
 
 ### Added
 
+- The app and the website lack different hours of the same history. Both are now
+  combined: a new installation fills the gaps of the website with the app, an
+  existing history is completed once in the background, and adding the website
+  later (Reconfigure) fills the gaps of the app.
 - Category and connectivity in the manifest, shown in the Marketplace.
 - Weekly tests with the oldest supported and the next Home Assistant versions.
 

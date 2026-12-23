@@ -52,12 +52,18 @@ from custom_components.aguasgo.diagnostics import async_get_config_entry_diagnos
 from custom_components.aguasgo.statistics import (
     async_backfill_readings,
     async_correct_website_days,
+    async_fill_missing_hours,
     async_wait_imported,
     clock_back_days,
+    missing_days,
     statistic_id,
     statistic_name,
 )
-from custom_components.aguasgo.web import archive_store_key, session_store_key
+from custom_components.aguasgo.web import (
+    archive_store_key,
+    history_store_key,
+    session_store_key,
+)
 
 from .conftest import (
     BILLED,
@@ -75,6 +81,8 @@ from .conftest import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from freezegun.api import FrozenDateTimeFactory
     from homeassistant.core import HomeAssistant
 from homeassistant.helpers.recorder import get_instance
@@ -1042,3 +1050,154 @@ async def test_wait_until_the_import_is_written(hass: HomeAssistant, appears: bo
     ):
         assert await async_wait_imported(hass, "aguasgo:x", new) is appears
     assert get_last.await_count == (4 if appears else 5)
+
+
+def _without(
+    days: set[date], published_until: datetime
+) -> Callable[[date, date], HourlyConsumption]:
+    """Serve the history without some local days, as each source has its own gaps."""
+    serve = serve_history(published_until)
+
+    def partial_history(start: date, end: date) -> HourlyConsumption:
+        return HourlyConsumption(
+            readings=tuple(
+                r
+                for r in serve(start, end).readings
+                if r.start.astimezone(LOCAL_TZ).date() not in days
+            )
+        )
+
+    return partial_history
+
+
+WEB_GAP = {date(2026, 9, 10), date(2026, 9, 11), date(2026, 11, 20)}
+APP_GAP = {date(2026, 9, 20), date(2026, 11, 20)}
+YESTERDAY = NOW - timedelta(days=1)
+
+
+async def _refresh(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    freezer.tick(timedelta(hours=2))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    await async_wait_recording_done(hass)
+
+
+def _asked(client: MagicMock) -> set[tuple[date, date]]:
+    recent = (date(2026, 12, 18), date(2026, 12, 19))
+    return {call.args for call in client.get_hourly_consumption.call_args_list} - {recent}
+
+
+@pytest.mark.parametrize("app_fails_first", [False, True])
+async def test_website_gaps_are_filled_with_the_app(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_web: MagicMock,
+    mock_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    frozen_time: FrozenDateTimeFactory,
+    app_fails_first: bool,
+) -> None:
+    """A new installation combines both sources; a failing app only delays it."""
+    _web_session(hass_storage)
+    _anchor(mock_entry, hass, NOW.replace(minute=0) - timedelta(days=2))
+    mock_web.get_hourly_consumption.side_effect = _without(WEB_GAP, YESTERDAY)
+    good = _without(APP_GAP, YESTERDAY)
+
+    def failing(start: date, end: date) -> HourlyConsumption:
+        if start in WEB_GAP:
+            raise AguasGoConnectionError("down")
+        return good(start, end)
+
+    mock_client.get_hourly_consumption.side_effect = failing if app_fails_first else good
+    await _setup(hass, mock_entry)
+    mock_client.get_hourly_consumption.side_effect = good
+    await _refresh(hass, frozen_time)
+    days = (NOW.astimezone(LOCAL_TZ).date() - HISTORY_START).days
+    # Only the day that neither of them has is missing.
+    assert (await _last_stat(hass))["sum"] == pytest.approx(2.0 * (days - 1))
+    meter = hass.states.get(METER)
+    assert meter is not None
+    assert float(meter.state) == pytest.approx(400 + 0.002 * days)
+    mock_web.logout.assert_awaited_once()
+
+    # The gaps are permanent: they are not asked for again after a restart.
+    mock_client.get_hourly_consumption.reset_mock()
+    await hass.config_entries.async_reload(mock_entry.entry_id)
+    await _refresh(hass, frozen_time)
+    assert _asked(mock_client) == set()
+    assert _no_reauth(hass)
+
+
+@pytest.mark.parametrize("cost_mode", [COST_MODE_INVOICES, "none"])
+async def test_existing_history_is_completed_once(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    frozen_time: FrozenDateTimeFactory,
+    cost_mode: str,
+) -> None:
+    """History imported by older versions gets the hours that the app has."""
+    hass.config_entries.async_update_entry(mock_entry, options={CONF_COST_MODE: cost_mode})
+    mock_client.get_hourly_consumption.side_effect = _without(WEB_GAP, YESTERDAY)
+    await _setup(hass, mock_entry)
+    days = (NOW.astimezone(LOCAL_TZ).date() - HISTORY_START).days
+    assert (await _last_stat(hass))["sum"] == pytest.approx(2.0 * (days - 3))
+    assert await hass.config_entries.async_unload(mock_entry.entry_id)
+    hass_storage.pop(history_store_key(UNIQUE_ID))
+
+    _history(mock_client, YESTERDAY)
+    for _ in range(2):
+        mock_client.get_hourly_consumption.reset_mock()
+        await _setup(hass, mock_entry)
+        await _refresh(hass, frozen_time)
+        assert (await _last_stat(hass))["sum"] == pytest.approx(2.0 * days)
+        if cost_mode == COST_MODE_INVOICES:
+            assert await _last_cost(hass) == pytest.approx(61.0 + (2.0 * days - 122.0) * 0.5)
+        assert await hass.config_entries.async_unload(mock_entry.entry_id)
+    assert _asked(mock_client) == set()
+
+
+@pytest.mark.parametrize("web_works", [True, False])
+async def test_later_synchronization_fills_app_gaps(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_web: MagicMock,
+    mock_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    web_works: bool,
+) -> None:
+    """Adding the website later completes a history imported from the app."""
+    mock_client.get_hourly_consumption.side_effect = _without(APP_GAP, YESTERDAY)
+    await _setup(hass, mock_entry)
+    days = (NOW.astimezone(LOCAL_TZ).date() - HISTORY_START).days
+    assert (await _last_stat(hass))["sum"] == pytest.approx(2.0 * (days - 2))
+    assert await hass.config_entries.async_unload(mock_entry.entry_id)
+
+    key = _web_session(hass_storage)
+    mock_web.get_hourly_consumption.side_effect = (
+        _without(WEB_GAP, YESTERDAY) if web_works else AguasGoSessionExpiredError("ended")
+    )
+    await _setup(hass, mock_entry)
+    assert (await _last_stat(hass))["sum"] == pytest.approx(2.0 * (days - (1 if web_works else 2)))
+    assert key not in hass_storage
+    assert _no_reauth(hass)
+
+
+async def test_fill_missing_hours(mock_client: MagicMock) -> None:
+    """Known hours never change, and impossible values are not added."""
+    assert missing_days([]) == []
+    full = hourly(date(2026, 10, 23), date(2026, 10, 27)).readings
+    assert missing_days(full) == []
+    kept = [r for i, r in enumerate(full) if i not in {30, 31, 60}]
+    assert missing_days(kept) == [date(2026, 10, 24), date(2026, 10, 25)]
+    other = [replace(r, consumption_liters=7.0) for r in full]
+    other[31] = replace(other[31], consumption_liters=-1.0)
+    mock_client.get_hourly_consumption.side_effect = None
+    mock_client.get_hourly_consumption.return_value = HourlyConsumption(readings=tuple(other))
+    result = await async_fill_missing_hours(mock_client, kept)
+    mock_client.get_hourly_consumption.assert_awaited_once_with(
+        date(2026, 10, 24), date(2026, 10, 25)
+    )
+    assert [r.start for r in result] == [r.start for i, r in enumerate(full) if i != 31]
+    assert sum(r.consumption_liters == 7.0 for r in result) == 2

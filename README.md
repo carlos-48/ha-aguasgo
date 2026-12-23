@@ -105,7 +105,12 @@ identificador interno, por ejemplo `S1A2B3C4D5E`) y con menos facturas antiguas.
 Puedes hacerlo más tarde en **⋮ → Reconfigurar**, sin perder el historial.
 
 La primera importación del histórico se hace en segundo plano y puede tardar
-varios minutos.
+varios minutos, o cerca de una hora si no se usa el código de la web.
+Si reinicias Home Assistant antes de que termine, vuelve a empezar solo.
+
+A la app y a la web les faltan horas distintas del histórico. La integración
+combina las dos para rellenar los huecos; las horas que no tiene ninguna quedan
+sin datos.
 
 ## Panel de Energía (consumo de agua)
 

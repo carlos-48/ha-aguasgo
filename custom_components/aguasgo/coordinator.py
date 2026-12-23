@@ -51,6 +51,7 @@ from .helpers import async_create_web_client
 from .statistics import (
     async_backfill_readings,
     async_correct_website_days,
+    async_fill_missing_hours,
     async_get_hourly_values,
     async_get_last_statistic,
     async_get_sum_at,
@@ -122,10 +123,8 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         self.contract_key: str = config_entry.data[CONF_CONTRACT_KEY]
         self._cost_store = cost_store
         self._web_store = web_store
-        self._web_pending = True
-        """Whether a stored website session may still have to be used or closed."""
         self._history_checked = False
-        """Whether the imported history was searched for impossible hours."""
+        """Whether the imported history was searched for impossible and missing hours."""
         self._history_task: asyncio.Task[None] | None = None
         self.cost_mode: str = config_entry.options.get(CONF_COST_MODE, COST_MODE_NONE)
         price = config_entry.options.get(CONF_PRICE)
@@ -229,8 +228,6 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             self.total_liters = float(rows[-1]["sum"] or 0.0)
         if (tariff := await self._async_tariff()) is not None:
             await self._async_sync_cost(tariff, readings, last_start)
-        if self._web_pending:
-            await self._async_close_web(await self._async_open_web())
         if not self._history_checked:
             newest = rows[-1]["start"] if rows else last_start
             self._history_task = self.config_entry.async_create_background_task(
@@ -350,13 +347,11 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
     async def _async_open_web(self) -> AguasGoClient | None:
         """Resume the website session left by the config flow, if there is one."""
         if (state := await self._web_store.async_load_session()) is None:
-            self._web_pending = False
             return None
         return async_create_web_client(self.hass, self.site_id, state)
 
     async def _async_close_web(self, web: AguasGoClient | None) -> None:
         """Close and forget the website session: the app API takes over."""
-        self._web_pending = False
         if web is None:
             return
         try:
@@ -396,14 +391,24 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         try:
             readings = await self._async_fetch_history_from_web(web, last) if web else None
             from_web = readings is not None
+            filled = True
             if readings is None:
                 readings = await self._async_fetch_history(self.client, last)
+            else:
+                try:
+                    readings = await async_fill_missing_hours(self.client, readings)
+                except AguasGoError as err:
+                    # The history check does it later.
+                    _LOGGER.info("Could not complete the missing hours yet: %s", err)
+                    filled = False
             tariff = await self._async_tariff()
         except AguasGoError as err:
             _LOGGER.warning("History import interrupted, it will be retried: %s", err)
             return
         # Not reached if Home Assistant stops meanwhile: the session is reused then.
         await self._async_close_web(web)
+        if last is None and filled:
+            await self._web_store.async_set_history_filled(self.contract_key)
         rows = build_statistics(readings, last[0] if last else None, last[1] if last else 0.0)
         await self._async_import_consumption(rows)
         _LOGGER.info("Imported %d hours of water consumption history", len(rows))
@@ -438,34 +443,51 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             await self.async_request_refresh()
 
     async def _async_repair_history(self, last: tuple[datetime, float]) -> None:
-        """Correct the negative hours imported from the website by older versions."""
+        """Complete the imported history and correct its negative hours.
+
+        The app and the website lack different hours. The website is only available
+        after a synchronization; the app is asked once, as its gaps are permanent.
+        """
         stat_id = statistic_id(self.site_id, self.contract_key)
         if not await async_wait_imported(self.hass, stat_id, last):
             return
         hours = await async_get_hourly_values(self.hass, stat_id)
-        negative = sum(liters < 0 for _, liters in hours)
-        if not negative:
-            self._history_checked = True
-            return
+        readings = [HourlyReading(start=start, consumption_liters=value) for start, value in hours]
+        negative = sum(value < 0 for _, value in hours)
+        web = await self._async_open_web()
+        if web is not None:
+            try:
+                readings = await async_fill_missing_hours(web, readings)
+            except AguasGoError as err:
+                _LOGGER.info("The website stopped answering, continuing with the app: %s", err)
         try:
-            readings = await async_correct_website_days(
-                self.client,
-                [HourlyReading(start=start, consumption_liters=liters) for start, liters in hours],
-            )
+            if negative:
+                readings = await async_correct_website_days(self.client, readings)
+            if not await self._web_store.async_is_history_filled(self.contract_key):
+                readings = await async_fill_missing_hours(self.client, readings)
             tariff = await self._async_tariff()
         except AguasGoError as err:
-            _LOGGER.info("Could not correct the negative hours, it will be retried: %s", err)
+            _LOGGER.info("Could not check the imported history, it will be retried: %s", err)
             return
+        await self._async_close_web(web)
+        added = len(readings) - len(hours)
+        if negative or added:
+            rows = build_statistics(readings, None, 0.0)
+            await self._async_import_consumption(rows)
+            self.total_liters = float(rows[-1]["sum"] or 0.0)
+            # The cost and the next refresh use the hours in the database.
+            await async_wait_imported(self.hass, stat_id, (rows[-1]["start"], self.total_liters))
+            if tariff is not None:
+                await self._async_rebuild_cost(tariff, [])
+            self.async_update_listeners()
+            _LOGGER.info(
+                "Completed the water consumption history: %d missing hours added, "
+                "%d negative hours corrected",
+                added,
+                negative,
+            )
         self._history_checked = True
-        rows = build_statistics(readings, None, 0.0)
-        await self._async_import_consumption(rows)
-        self.total_liters = float(rows[-1]["sum"] or 0.0)
-        # The cost and the next refresh use the hours in the database.
-        await async_wait_imported(self.hass, stat_id, (rows[-1]["start"], self.total_liters))
-        if tariff is not None:
-            await self._async_rebuild_cost(tariff, [])
-        self.async_update_listeners()
-        _LOGGER.info("Corrected %d negative hours of water consumption", negative)
+        await self._web_store.async_set_history_filled(self.contract_key)
 
     @property
     def backfill_running(self) -> bool:

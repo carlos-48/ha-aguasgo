@@ -186,6 +186,44 @@ async def async_backfill_readings(
     return readings
 
 
+def missing_days(readings: Sequence[HourlyReading]) -> list[date]:
+    """Return the local days with missing hours between the first and last reading."""
+    if not readings:
+        return []
+    known = {reading.start for reading in readings}
+    moment, last = min(known), max(known)
+    days: set[date] = set()
+    while (moment := moment + timedelta(hours=1)) < last:
+        if moment not in known:
+            days.add(moment.astimezone(LOCAL_TZ).date())
+    return sorted(days)
+
+
+async def async_fill_missing_hours(
+    client: AguasGoAppClient | AguasGoClient, readings: Sequence[HourlyReading]
+) -> list[HourlyReading]:
+    """Add the missing hours that another source has; known hours never change.
+
+    The app and the website lack different days of the same history. Neither adds
+    the consumption of a gap to the next hour, so nothing is counted twice.
+    """
+    result = {reading.start: reading for reading in readings}
+    if not (days := missing_days(readings)):
+        return list(readings)
+    first, last = min(result), max(result)
+    ranges: list[tuple[date, date]] = []
+    for day in days:
+        if ranges and day - ranges[-1][1] == timedelta(days=1):
+            ranges[-1] = (ranges[-1][0], day)
+        else:
+            ranges.append((day, day))
+    for start, end in ranges:
+        for reading in (await client.get_hourly_consumption(start, end)).readings:
+            if first < reading.start < last and reading.consumption_liters >= 0:
+                result.setdefault(reading.start, reading)
+    return [result[start] for start in sorted(result)]
+
+
 def clock_back_days(readings: Sequence[HourlyReading]) -> list[date]:
     """Return the local days with 25 hours (last Sunday of October) in a range."""
     if not readings:

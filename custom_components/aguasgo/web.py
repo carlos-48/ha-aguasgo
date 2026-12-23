@@ -22,7 +22,12 @@ from homeassistant.util import dt as dt_util
 from aguasgo import AguasGoClient, AguasGoError, BilledReading, Contract, Invoice, SessionState
 from aguasgo.const import LOCAL_TZ
 
-from .const import ARCHIVE_STORE_VERSION, DOMAIN, SESSION_STORE_VERSION
+from .const import (
+    ARCHIVE_STORE_VERSION,
+    DOMAIN,
+    HISTORY_STORE_VERSION,
+    SESSION_STORE_VERSION,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -219,6 +224,11 @@ def session_store_key(unique_id: str) -> str:
     return f"{DOMAIN}.session_{hashlib.sha256(unique_id.encode()).hexdigest()[:16]}"
 
 
+def history_store_key(unique_id: str) -> str:
+    """Return the storage key of the state of an account's imported history."""
+    return f"{DOMAIN}.history_{hashlib.sha256(unique_id.encode()).hexdigest()[:16]}"
+
+
 def archive_store_key(unique_id: str) -> str:
     """Return the storage key of an account's billing archive."""
     return f"{DOMAIN}.billing_{hashlib.sha256(unique_id.encode()).hexdigest()[:16]}"
@@ -238,6 +248,19 @@ class WebStore:
         )
         self._archive: Store[dict[str, Any]] = Store(
             hass, ARCHIVE_STORE_VERSION, archive_store_key(unique_id), private=True
+        )
+        self._history: Store[dict[str, bool]] = Store(
+            hass, HISTORY_STORE_VERSION, history_store_key(unique_id)
+        )
+
+    async def async_is_history_filled(self, contract_key: str) -> bool:
+        """Return whether the app was already asked for the missing hours."""
+        return bool((await self._history.async_load() or {}).get(contract_key))
+
+    async def async_set_history_filled(self, contract_key: str) -> None:
+        """Remember that the app has no more of the missing hours."""
+        await self._history.async_save(
+            {**(await self._history.async_load() or {}), contract_key: True}
         )
 
     async def async_save(self, snapshot: WebSnapshot, session: SessionState) -> None:
@@ -270,3 +293,4 @@ class WebStore:
         """Delete everything stored."""
         await self._session.async_remove()
         await self._archive.async_remove()
+        await self._history.async_remove()
