@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 from datetime import date, datetime, timedelta
@@ -37,6 +38,8 @@ _LOGGER = logging.getLogger(__name__)
 
 _WINDOW_DAYS = 13  # the client adds one day per window (site limit: 15 days)
 _EARLIEST = date(2010, 1, 1)
+_IMPORT_CHECKS = 240
+_IMPORT_CHECK_INTERVAL = 0.5
 
 
 def statistic_id(site_id: str, reference: str) -> str:
@@ -82,6 +85,21 @@ async def async_get_last_statistic(
         return None
     row = rows[0]
     return dt_util.utc_from_timestamp(row["start"]), float(row.get("sum") or 0.0)
+
+
+async def async_wait_imported(
+    hass: HomeAssistant, stat_id: str, last: tuple[datetime, float]
+) -> bool:
+    """Wait until the database ends with the hour and sum just imported.
+
+    The recorder's own wait returns early if it is already writing the rows.
+    """
+    for _ in range(_IMPORT_CHECKS):
+        current = await async_get_last_statistic(hass, stat_id)
+        if current is not None and current[0] == last[0] and abs(current[1] - last[1]) < 1e-6:  # noqa: PLR2004
+            return True
+        await asyncio.sleep(_IMPORT_CHECK_INTERVAL)
+    return False
 
 
 async def async_get_hourly_values(

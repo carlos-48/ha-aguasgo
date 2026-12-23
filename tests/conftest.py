@@ -202,3 +202,13 @@ def mock_entry(hass: HomeAssistant) -> MockConfigEntry:
     )
     entry.add_to_hass(hass)
     return entry
+
+
+@pytest.fixture(autouse=True)
+def no_import_pause() -> Generator[None]:
+    """Check the database without pauses: they never end while the clock is frozen."""
+    with (
+        patch("custom_components.aguasgo.statistics._IMPORT_CHECKS", 5000),
+        patch("custom_components.aguasgo.statistics._IMPORT_CHECK_INTERVAL", 0),
+    ):
+        yield

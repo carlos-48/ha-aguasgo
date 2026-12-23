@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aguasgo import (
@@ -52,6 +52,7 @@ from custom_components.aguasgo.diagnostics import async_get_config_entry_diagnos
 from custom_components.aguasgo.statistics import (
     async_backfill_readings,
     async_correct_website_days,
+    async_wait_imported,
     clock_back_days,
     statistic_id,
     statistic_name,
@@ -764,7 +765,7 @@ async def test_history_from_the_website(
     mock_web.get_hourly_consumption.side_effect = serve_history(NOW - timedelta(hours=20))
     _history(mock_client, NOW - timedelta(hours=1))
     await _setup(hass, mock_entry)
-    frozen_time.tick(timedelta(seconds=15))  # refresh requested after the import
+    frozen_time.tick(timedelta(hours=2))
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     await async_wait_recording_done(hass)
@@ -1025,3 +1026,19 @@ async def test_correct_website_days(mock_client: MagicMock) -> None:
     mock_client.get_hourly_consumption.assert_awaited_once_with(day, day)
     mock_client.get_hourly_consumption.side_effect = serve_history(readings[5].start)
     assert await async_correct_website_days(mock_client, readings) == readings
+
+
+@pytest.mark.parametrize("appears", [True, False])
+async def test_wait_until_the_import_is_written(hass: HomeAssistant, appears: bool) -> None:
+    """Rows still being written are waited for, up to a limit."""
+    old, new = (NOW - timedelta(hours=1), 5.0), (NOW, 7.0)
+    answers = [None, old, (NOW, 6.0), new if appears else old, old, old]
+    with (
+        patch("custom_components.aguasgo.statistics._IMPORT_CHECKS", 5),
+        patch("custom_components.aguasgo.statistics._IMPORT_CHECK_INTERVAL", 0),
+        patch(
+            "custom_components.aguasgo.statistics.async_get_last_statistic", side_effect=answers
+        ) as get_last,
+    ):
+        assert await async_wait_imported(hass, "aguasgo:x", new) is appears
+    assert get_last.await_count == (4 if appears else 5)

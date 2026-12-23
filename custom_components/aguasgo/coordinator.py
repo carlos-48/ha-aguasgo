@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers.recorder import get_instance
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -56,6 +55,7 @@ from .statistics import (
     async_get_last_statistic,
     async_get_sum_at,
     async_import,
+    async_wait_imported,
     build_statistics,
     statistic_id,
     statistic_metadata,
@@ -232,8 +232,11 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         if self._web_pending:
             await self._async_close_web(await self._async_open_web())
         if not self._history_checked:
+            newest = rows[-1]["start"] if rows else last_start
             self._history_task = self.config_entry.async_create_background_task(
-                self.hass, self._async_repair_history(), f"{DOMAIN} history check"
+                self.hass,
+                self._async_repair_history((newest, self.total_liters)),
+                f"{DOMAIN} history check",
             )
 
     # Cost ---------------------------------------------------------------------------
@@ -419,17 +422,26 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
                     build_cost_statistics(hourly_costs(hours, tariff), 0.0),
                 )
                 await self._cost_store.async_set(self.contract_key, tariff.signature)
-        if from_web:
+        if (
+            from_web
+            and rows
+            and self.total_liters is not None
+            and await async_wait_imported(
+                self.hass,
+                statistic_id(self.site_id, self.contract_key),
+                (rows[-1]["start"], self.total_liters),
+            )
+        ):
             # The app publishes the latest hours sooner than the website. The refresh
             # reads the imported hours back, so they must be in the database.
-            await get_instance(self.hass).async_block_till_done()
             self._history_task = None
             await self.async_request_refresh()
 
-    async def _async_repair_history(self) -> None:
+    async def _async_repair_history(self, last: tuple[datetime, float]) -> None:
         """Correct the negative hours imported from the website by older versions."""
-        await get_instance(self.hass).async_block_till_done()
         stat_id = statistic_id(self.site_id, self.contract_key)
+        if not await async_wait_imported(self.hass, stat_id, last):
+            return
         hours = await async_get_hourly_values(self.hass, stat_id)
         negative = sum(liters < 0 for _, liters in hours)
         if not negative:
@@ -448,8 +460,8 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         rows = build_statistics(readings, None, 0.0)
         await self._async_import_consumption(rows)
         self.total_liters = float(rows[-1]["sum"] or 0.0)
-        # The cost is calculated from the hours in the database.
-        await get_instance(self.hass).async_block_till_done()
+        # The cost and the next refresh use the hours in the database.
+        await async_wait_imported(self.hass, stat_id, (rows[-1]["start"], self.total_liters))
         if tariff is not None:
             await self._async_rebuild_cost(tariff, [])
         self.async_update_listeners()
