@@ -44,9 +44,10 @@ jobs:
           library=$(python3 -c "import json;print(json.load(open('custom_components/aguasgo/manifest.json'))['requirements'][0])")
           # shellcheck disable=SC2086
           uv pip install $PACKAGES "$library" pytest-timeout
-          recorder=$(.venv/bin/python -c "import json,homeassistant,pathlib;print(*json.loads((pathlib.Path(homeassistant.__file__).parent/'components/recorder/manifest.json').read_text())['requirements'])")
-          # shellcheck disable=SC2086
-          uv pip install $recorder
+          # The test fixtures need the exact versions these integrations pin.
+          components=.venv/lib/python3.14/site-packages/homeassistant/components
+          jq -r '.requirements[]' $components/{recorder,bluetooth}/manifest.json > requirements-ha.txt
+          uv pip install -r requirements-ha.txt
       - name: Use the test package of older versions
         if: matrix.name == 'oldest supported'
         run: sed -i 's/pytest_homeassistant/pytest_homeassistant_custom_component/' tests/*.py
