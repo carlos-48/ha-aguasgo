@@ -251,18 +251,22 @@ class WebStore:
         self._archive: Store[dict[str, Any]] = Store(
             hass, ARCHIVE_STORE_VERSION, archive_store_key(unique_id), private=True
         )
-        self._history: Store[dict[str, bool]] = Store(
+        self._history: Store[dict[str, Any]] = Store(
             hass, HISTORY_STORE_VERSION, history_store_key(unique_id)
         )
 
-    async def async_is_history_filled(self, contract_key: str) -> bool:
-        """Return whether the app was already asked for the missing hours."""
-        return bool((await self._history.async_load() or {}).get(contract_key))
+    async def async_load_fill(self, contract_key: str) -> tuple[int, datetime | None]:
+        """Return the checks in a row without new hours, and when the last one was."""
+        state = (await self._history.async_load() or {}).get(contract_key)
+        if not isinstance(state, dict):
+            return 0, None
+        return int(state["attempts"]), dt_util.parse_datetime(state["at"])
 
-    async def async_set_history_filled(self, contract_key: str) -> None:
-        """Remember that the app has no more of the missing hours."""
+    async def async_save_fill(self, contract_key: str, attempts: int, at: datetime) -> None:
+        """Remember the last time that the missing hours were asked for."""
+        state = {"attempts": attempts, "at": at.isoformat()}
         await self._history.async_save(
-            {**(await self._history.async_load() or {}), contract_key: True}
+            {**(await self._history.async_load() or {}), contract_key: state}
         )
 
     async def async_save(self, snapshot: WebSnapshot, session: SessionState) -> None:

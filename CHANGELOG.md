@@ -3,6 +3,14 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.10] - 2026-12-23
+
+### Fixed
+
+- The server sometimes answers that it has no data for old days that it returns
+  later, and those days were left empty. The missing hours are now asked for
+  again every 6 hours, until several checks in a row find nothing new.
+
 ## [2026.12.9] - 2026-12-23
 
 ### Fixed

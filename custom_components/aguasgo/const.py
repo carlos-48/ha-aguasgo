@@ -59,6 +59,13 @@ DATA_REFRESH_INTERVAL: Final = timedelta(hours=2)
 RECENT_DAYS: Final = 2
 """Days of hourly data fetched on every refresh (one request per day)."""
 
+FILL_INTERVAL: Final = timedelta(hours=6)
+FILL_MAX_ATTEMPTS: Final = 4
+"""Checks without new hours before giving up on the missing ones.
+
+The server sometimes answers "no data" for old days that it does have, and
+returns them hours later: one empty answer does not mean there is nothing.
+"""
 LONG_GAP_DAYS: Final = 7
 """Missing days from which the history is recovered in the background."""
 

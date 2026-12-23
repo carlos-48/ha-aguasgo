@@ -46,6 +46,8 @@ from custom_components.aguasgo.const import (
     COST_MODE_FIXED,
     COST_MODE_INVOICES,
     DOMAIN,
+    FILL_INTERVAL,
+    FILL_MAX_ATTEMPTS,
 )
 from custom_components.aguasgo.cost import cost_statistic_id
 from custom_components.aguasgo.diagnostics import async_get_config_entry_diagnostics
@@ -1120,7 +1122,7 @@ async def test_website_gaps_are_filled_with_the_app(
     assert float(meter.state) == pytest.approx(400 + 0.002 * days)
     mock_web.logout.assert_awaited_once()
 
-    # The gaps are permanent: they are not asked for again after a restart.
+    # A restart does not ask again before time.
     mock_client.get_hourly_consumption.reset_mock()
     await hass.config_entries.async_reload(mock_entry.entry_id)
     await _refresh(hass, frozen_time)
@@ -1201,3 +1203,44 @@ async def test_fill_missing_hours(mock_client: MagicMock) -> None:
     )
     assert [r.start for r in result] == [r.start for i, r in enumerate(full) if i != 31]
     assert sum(r.consumption_liters == 7.0 for r in result) == 2
+
+
+async def test_empty_answers_are_asked_again(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_entry: MockConfigEntry,
+    frozen_time: FrozenDateTimeFactory,
+) -> None:
+    """The server returns some old days only later; asking for them has an end."""
+    first, second = date(2026, 9, 20), date(2026, 11, 20)
+    never = date(2026, 10, 10)
+    mock_client.get_hourly_consumption.side_effect = _without({first, second, never}, YESTERDAY)
+    await _setup(hass, mock_entry)
+    days = (NOW.astimezone(LOCAL_TZ).date() - HISTORY_START).days
+
+    async def later(expected_missing: int, still_empty: set[date]) -> set[tuple[date, date]]:
+        mock_client.get_hourly_consumption.reset_mock()
+        mock_client.get_hourly_consumption.side_effect = _without(still_empty, YESTERDAY)
+        frozen_time.tick(FILL_INTERVAL + timedelta(minutes=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        await async_wait_recording_done(hass)
+        assert (await _last_stat(hass))["sum"] == pytest.approx(2.0 * (days - expected_missing))
+        old = {call.args for call in mock_client.get_hourly_consumption.call_args_list}
+        return {(start, end) for start, end in old if end < date(2026, 12, 1)}
+
+    assert await later(2, {second, never}) == {(d, d) for d in (first, second, never)}
+    assert await later(2, {second, never}) == {(d, d) for d in (second, never)}
+    assert await later(1, {never}) == {(d, d) for d in (second, never)}
+    for _ in range(FILL_MAX_ATTEMPTS):
+        assert await later(1, {never}) == {(never, never)}
+    assert await later(1, {never}) == set()
+
+    # Neither does a restart.
+    mock_client.get_hourly_consumption.reset_mock()
+    await hass.config_entries.async_reload(mock_entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert all(
+        call.args[1] >= date(2026, 12, 1)
+        for call in mock_client.get_hourly_consumption.call_args_list
+    )

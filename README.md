@@ -109,8 +109,9 @@ varios minutos, o cerca de una hora si no se usa el código de la web.
 Si reinicias Home Assistant antes de que termine, vuelve a empezar solo.
 
 A la app y a la web les faltan horas distintas del histórico. La integración
-combina las dos para rellenar los huecos; las horas que no tiene ninguna quedan
-sin datos.
+combina las dos para rellenar los huecos. A veces el servidor tarda en entregar
+días antiguos, así que el histórico puede seguir completándose solo durante uno o
+dos días. Las horas que no tiene ninguna de las dos quedan sin datos.
 
 ## Panel de Energía (consumo de agua)
 

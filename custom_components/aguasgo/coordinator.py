@@ -34,6 +34,8 @@ from .const import (
     COST_MODE_NONE,
     DATA_REFRESH_INTERVAL,
     DOMAIN,
+    FILL_INTERVAL,
+    FILL_MAX_ATTEMPTS,
     LONG_GAP_DAYS,
     RECENT_DAYS,
     TARIFF_REFRESH_INTERVAL,
@@ -58,6 +60,7 @@ from .statistics import (
     async_import,
     async_wait_imported,
     build_statistics,
+    missing_days,
     statistic_id,
     statistic_metadata,
 )
@@ -123,8 +126,8 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         self.contract_key: str = config_entry.data[CONF_CONTRACT_KEY]
         self._cost_store = cost_store
         self._web_store = web_store
-        self._history_checked = False
-        """Whether the imported history was searched for impossible and missing hours."""
+        self._history_check_at: datetime | None = dt_util.utcnow()
+        """When to search the imported history for impossible and missing hours again."""
         self._history_task: asyncio.Task[None] | None = None
         self.cost_mode: str = config_entry.options.get(CONF_COST_MODE, COST_MODE_NONE)
         price = config_entry.options.get(CONF_PRICE)
@@ -228,7 +231,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             self.total_liters = float(rows[-1]["sum"] or 0.0)
         if (tariff := await self._async_tariff()) is not None:
             await self._async_sync_cost(tariff, readings, last_start)
-        if not self._history_checked:
+        if self._history_check_at is not None and dt_util.utcnow() >= self._history_check_at:
             newest = rows[-1]["start"] if rows else last_start
             self._history_task = self.config_entry.async_create_background_task(
                 self.hass,
@@ -408,7 +411,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         # Not reached if Home Assistant stops meanwhile: the session is reused then.
         await self._async_close_web(web)
         if last is None and filled:
-            await self._web_store.async_set_history_filled(self.contract_key)
+            await self._web_store.async_save_fill(self.contract_key, 0, dt_util.utcnow())
         rows = build_statistics(readings, last[0] if last else None, last[1] if last else 0.0)
         await self._async_import_consumption(rows)
         _LOGGER.info("Imported %d hours of water consumption history", len(rows))
@@ -446,7 +449,8 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         """Complete the imported history and correct its negative hours.
 
         The app and the website lack different hours. The website is only available
-        after a synchronization; the app is asked once, as its gaps are permanent.
+        after a synchronization; the app is asked again a few times, because it may
+        answer that it has no data for days that it returns later.
         """
         stat_id = statistic_id(self.site_id, self.contract_key)
         if not await async_wait_imported(self.hass, stat_id, last):
@@ -454,6 +458,11 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         hours = await async_get_hourly_values(self.hass, stat_id)
         readings = [HourlyReading(start=start, consumption_liters=value) for start, value in hours]
         negative = sum(value < 0 for _, value in hours)
+        attempts, asked_at = await self._web_store.async_load_fill(self.contract_key)
+        now = dt_util.utcnow()
+        ask_app = attempts < FILL_MAX_ATTEMPTS and (
+            asked_at is None or now - asked_at >= FILL_INTERVAL
+        )
         web = await self._async_open_web()
         if web is not None:
             try:
@@ -463,8 +472,11 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         try:
             if negative:
                 readings = await async_correct_website_days(self.client, readings)
-            if not await self._web_store.async_is_history_filled(self.contract_key):
+            if ask_app:
+                known = len(readings)
                 readings = await async_fill_missing_hours(self.client, readings)
+                attempts = 0 if len(readings) > known else attempts + 1
+                asked_at = now
             tariff = await self._async_tariff()
         except AguasGoError as err:
             _LOGGER.info("Could not check the imported history, it will be retried: %s", err)
@@ -486,8 +498,10 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
                 added,
                 negative,
             )
-        self._history_checked = True
-        await self._web_store.async_set_history_filled(self.contract_key)
+        if ask_app:
+            await self._web_store.async_save_fill(self.contract_key, attempts, now)
+        done = attempts >= FILL_MAX_ATTEMPTS or not missing_days(readings)
+        self._history_check_at = None if done else (asked_at or now) + FILL_INTERVAL
 
     @property
     def backfill_running(self) -> bool:
