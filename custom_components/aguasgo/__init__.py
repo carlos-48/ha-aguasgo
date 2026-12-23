@@ -22,7 +22,8 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import AguasGoConfigEntry, AguasGoCoordinator
-from .helpers import CostStore, async_create_client, async_remove_legacy_session
+from .helpers import CostStore, async_create_client
+from .web import WebStore
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -65,7 +66,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: AguasGoConfigEntry) -> b
             translation_key="update_failed",
             translation_placeholders={"error": str(err)},
         ) from err
-    coordinator = AguasGoCoordinator(hass, entry, client, CostStore(hass, entry.unique_id))
+    coordinator = AguasGoCoordinator(
+        hass, entry, client, CostStore(hass, entry.unique_id), WebStore(hass, entry.unique_id)
+    )
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -80,7 +83,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: AguasGoConfigEntry) -> 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Forget the stored state when the entry is deleted."""
     if entry.unique_id is not None:
-        await async_remove_legacy_session(hass, entry.unique_id)
+        await WebStore(hass, entry.unique_id).async_remove()
         await CostStore(hass, entry.unique_id).async_remove()
 
 
@@ -116,6 +119,6 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         data[CONF_DEVICE_ID] = secrets.token_hex(8)
         hass.config_entries.async_update_entry(entry, data=data, version=2, minor_version=1)
         if entry.unique_id is not None:
-            await async_remove_legacy_session(hass, entry.unique_id)
+            await WebStore(hass, entry.unique_id).async_remove_session()
         _LOGGER.info("Moved the AguasGo entry to the mobile app API")
     return True

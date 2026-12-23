@@ -3,16 +3,15 @@
 from __future__ import annotations
 
 import hashlib
-from typing import Any
 
 import aiohttp
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.storage import Store
 
-from aguasgo import AguasGoAppClient
+from aguasgo import AguasGoAppClient, AguasGoClient, SessionState, get_site
 
-from .const import COST_STORE_VERSION, DOMAIN, SESSION_STORE_VERSION
+from .const import COST_STORE_VERSION, DOMAIN
 
 
 @callback
@@ -43,23 +42,21 @@ def async_create_client(
     )
 
 
+@callback
+def async_create_web_client(
+    hass: HomeAssistant, site_id: str, session_state: SessionState | None = None
+) -> AguasGoClient:
+    """Create a virtual office website client."""
+    return AguasGoClient(
+        get_site(site_id),
+        session=async_create_http_session(hass),
+        session_state=session_state,
+    )
+
+
 def build_unique_id(site_id: str, email: str) -> str:
     """Return the config entry unique ID for an account."""
     return f"{site_id}:{email.strip().casefold()}"
-
-
-def session_store_key(unique_id: str) -> str:
-    """Return the storage key of the website session kept by versions before 2026.12.6."""
-    digest = hashlib.sha256(unique_id.encode()).hexdigest()[:16]
-    return f"{DOMAIN}.session_{digest}"
-
-
-async def async_remove_legacy_session(hass: HomeAssistant, unique_id: str) -> None:
-    """Delete the website session stored by older versions (it held cookies)."""
-    store: Store[dict[str, Any]] = Store(
-        hass, SESSION_STORE_VERSION, session_store_key(unique_id), private=True
-    )
-    await store.async_remove()
 
 
 def cost_store_key(unique_id: str) -> str:

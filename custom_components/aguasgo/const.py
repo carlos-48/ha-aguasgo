@@ -13,15 +13,19 @@ CONF_APP_SITE: Final = "app_site"
 """Site code of the user's town in the app API (selects the company to log in)."""
 CONF_TOWN: Final = "town"
 CONF_CONTRACT: Final = "contract"
-"""Contract reference typed by the user (optional, verified with the API)."""
+"""Contract reference, read from the website (absent if it was never synchronized)."""
 CONF_CONTRACT_KEY: Final = "contract_key"
 """Stable identifier of the contract's device and statistics (never changes)."""
 CONF_DEVICE_ID: Final = "device_id"
 CONF_COST_MODE: Final = "cost_mode"
 CONF_PRICE: Final = "price"
-CONF_METER_READING: Final = "meter_reading"
-CONF_METER_OFFSET: Final = "meter_offset"
-"""Meter index (m³) minus the imported consumption (m³): calibrates the meter sensor."""
+CONF_METER_ANCHOR: Final = "meter_anchor"
+"""Meter index read from the website at a known hour (see ``web.MeterAnchor``)."""
+CONF_CODE: Final = "code"
+CONF_SKIP_WEB: Final = "skip_web"
+CONF_WEB_ACTION: Final = "web_action"
+WEB_ACTION_RETRY: Final = "retry"
+WEB_ACTION_SKIP: Final = "skip"
 
 COST_MODE_NONE: Final = "none"
 COST_MODE_FIXED: Final = "fixed"
@@ -51,6 +55,9 @@ DATA_REFRESH_INTERVAL: Final = timedelta(hours=2)
 RECENT_DAYS: Final = 2
 """Days of hourly data fetched on every refresh (one request per day)."""
 
+LONG_GAP_DAYS: Final = 7
+"""Missing days from which the history is recovered in the background."""
+
 BACKFILL_STOP_EMPTY_WINDOWS: Final = 26
 """Consecutive empty 13-day windows (about one year) that end the history backfill."""
 
@@ -60,3 +67,4 @@ TARIFF_REFRESH_INTERVAL: Final = timedelta(hours=24)
 STATISTICS_STORE_VERSION: Final = 1
 COST_STORE_VERSION: Final = 1
 SESSION_STORE_VERSION: Final = 1
+ARCHIVE_STORE_VERSION: Final = 1

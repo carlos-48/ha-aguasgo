@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import aiohttp
 
 from custom_components.aguasgo.helpers import (
     async_create_client,
     async_create_http_session,
-    async_remove_legacy_session,
-    session_store_key,
+    async_create_web_client,
 )
 
-from .conftest import REFERENCE, UNIQUE_ID
+from .conftest import REFERENCE, SITE, WEB_SESSION
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -36,9 +35,8 @@ async def test_create_client(hass: HomeAssistant) -> None:
     assert client._session is not other._session
 
 
-async def test_remove_legacy_session(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
-    key = session_store_key(UNIQUE_ID)
-    assert "user@example.com" not in key
-    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": {"cookies": {}}}
-    await async_remove_legacy_session(hass, UNIQUE_ID)
-    assert key not in hass_storage
+async def test_create_web_client(hass: HomeAssistant) -> None:
+    assert not async_create_web_client(hass, SITE).is_authenticated
+    client = async_create_web_client(hass, SITE, WEB_SESSION)
+    assert client.is_authenticated
+    assert client.export_session() == WEB_SESSION

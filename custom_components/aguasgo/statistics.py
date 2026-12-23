@@ -23,12 +23,13 @@ from homeassistant.helpers.recorder import get_instance
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import VolumeConverter
 
-from aguasgo import AguasGoAppClient, AguasGoRequestError, HourlyReading
+from aguasgo import AguasGoAppClient, AguasGoClient, AguasGoRequestError, HourlyReading
+from aguasgo.const import LOCAL_TZ
 
 from .const import BACKFILL_STOP_EMPTY_WINDOWS, DOMAIN
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Sequence
 
     from homeassistant.core import HomeAssistant
 
@@ -105,6 +106,26 @@ async def async_get_hourly_values(
     ]
 
 
+async def async_get_sum_at(hass: HomeAssistant, stat_id: str, start: datetime) -> float | None:
+    """Return the statistic sum of one hour, if it was imported."""
+    result = await get_instance(hass).async_add_executor_job(
+        partial(
+            statistics_during_period,
+            hass,
+            start,
+            start + timedelta(hours=1),
+            {stat_id},
+            "hour",
+            None,
+            {"sum"},
+        )
+    )
+    for row in result.get(stat_id, []):
+        if dt_util.utc_from_timestamp(row["start"]) == start:
+            return float(row.get("sum") or 0.0)
+    return None
+
+
 def build_statistics(
     readings: Iterable[HourlyReading], after: datetime | None, start_sum: float
 ) -> list[StatisticData]:
@@ -119,7 +140,9 @@ def build_statistics(
     return rows
 
 
-async def async_backfill_readings(client: AguasGoAppClient, until: date) -> list[HourlyReading]:
+async def async_backfill_readings(
+    client: AguasGoAppClient | AguasGoClient, until: date
+) -> list[HourlyReading]:
     """Collect all available hourly history up to ``until``, going backwards.
 
     History may contain long gaps, so the walk only stops after
@@ -142,6 +165,33 @@ async def async_backfill_readings(client: AguasGoAppClient, until: date) -> list
             empty += 1
         window_end = window_start - timedelta(days=1)
     _LOGGER.debug("History backfill collected %d hourly readings", len(readings))
+    return readings
+
+
+def clock_back_days(readings: Sequence[HourlyReading]) -> list[date]:
+    """Return the local days with 25 hours (last Sunday of October) in a range."""
+    if not readings:
+        return []
+    days = [reading.start.astimezone(LOCAL_TZ).date() for reading in readings]
+    first, last = min(days), max(days)
+    result = []
+    for year in range(first.year, last.year + 1):
+        day = date(year, 10, 31)
+        day -= timedelta(days=(day.weekday() + 1) % 7)
+        if first <= day <= last:
+            result.append(day)
+    return result
+
+
+async def async_restore_repeated_hours(
+    client: AguasGoAppClient, readings: list[HourlyReading]
+) -> list[HourlyReading]:
+    """Replace the 25-hour days with the app's data: the website drops an hour."""
+    for day in clock_back_days(readings):
+        full = (await client.get_hourly_consumption(day, day)).readings
+        others = [r for r in readings if r.start.astimezone(LOCAL_TZ).date() != day]
+        if len(full) > len(readings) - len(others):
+            readings = [*others, *full]
     return readings
 
 

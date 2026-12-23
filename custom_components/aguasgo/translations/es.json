@@ -3,23 +3,21 @@
     "step": {
       "user": {
         "title": "Compañía de agua de Global Omnium",
-        "description": "Elige tu municipio e introduce el e-mail y la contraseña con los que entras en la app o la Oficina Virtual de tu compañía de agua.",
+        "description": "Elige tu municipio e introduce el e-mail y la contraseña con los que entras en la app o la Oficina Virtual de tu compañía de agua. Después recibirás un código por e-mail.",
         "data": {
           "town": "Municipio",
           "email": "E-mail",
-          "password": "Contraseña",
-          "contract": "Número de contrato (opcional)"
+          "password": "Contraseña"
         },
         "data_description": {
           "town": "El municipio del suministro: determina la compañía (en la ciudad de València, Emivasa).",
           "email": "E-mail de tu cuenta.",
-          "password": "Contraseña de tu cuenta.",
-          "contract": "Opcional. Lo ves en la app, en la Oficina Virtual o en la factura (p. ej. 12345678/001). Se comprueba al guardar y sirve para identificar el suministro con su número real en Home Assistant. Si no lo indicas, se usa un identificador interno y todo funciona igual. Puedes añadirlo más tarde en Reconfigurar."
+          "password": "Contraseña de tu cuenta."
         }
       },
       "reauth_confirm": {
         "title": "Volver a iniciar sesión",
-        "description": "La compañía ha rechazado el inicio de sesión de {email}. Pulsa Enviar para reintentarlo con la contraseña guardada, o escribe la nueva si la has cambiado.",
+        "description": "La compañía ha rechazado el inicio de sesión de {email}. Pulsa Enviar para reintentarlo con la contraseña guardada, o escribe la nueva si la has cambiado. Después recibirás un código por e-mail para recuperar todo lo que falte desde la última conexión.",
         "data": {
           "password": "Contraseña"
         },
@@ -29,24 +27,49 @@
       },
       "reconfigure": {
         "title": "Reconfigurar",
-        "description": "Cambia la contraseña de {email} o añade, cambia o quita el número de contrato. El historial y las entidades se mantienen.",
+        "description": "Cambia la contraseña de {email} o repite la sincronización con la Oficina Virtual (por ejemplo, si te han cambiado el contador). Recibirás un código por e-mail. El historial y las entidades se mantienen.",
         "data": {
-          "password": "Contraseña",
-          "contract": "Número de contrato (opcional)"
+          "password": "Contraseña"
         },
         "data_description": {
-          "password": "Déjala vacía para mantener la guardada.",
-          "contract": "Se comprueba al guardar. Solo cambia el número que se muestra; el historial no cambia. Déjalo vacío para quitarlo."
+          "password": "Déjala vacía para mantener la guardada."
+        }
+      },
+      "code": {
+        "title": "Código de verificación",
+        "description": "La compañía ha enviado un código de 6 dígitos a {email}. Se usa una sola vez, para leer de la Oficina Virtual la lectura del contador, el número de contrato, las facturas antiguas y el histórico. Después la integración sigue conectada sin pedir más códigos.",
+        "data": {
+          "code": "Código recibido por e-mail",
+          "skip_web": "Continuar sin el código"
+        },
+        "data_description": {
+          "code": "Caduca a los pocos minutos.",
+          "skip_web": "El consumo funcionará igual, pero sin lectura del contador ni número de contrato y con menos facturas antiguas. Podrás hacerlo más tarde en Reconfigurar."
+        }
+      },
+      "web_problem": {
+        "title": "No se ha podido usar la Oficina Virtual",
+        "description": "El inicio de sesión principal es correcto. Solo falta la sincronización inicial con la Oficina Virtual (lectura del contador, número de contrato y facturas antiguas).",
+        "data": {
+          "web_action": "Qué quieres hacer"
+        },
+        "data_description": {
+          "web_action": "Si continúas sin ella, podrás hacerla más tarde en Reconfigurar."
         }
       }
     },
     "error": {
       "invalid_auth": "E-mail o contraseña no válidos.",
       "verification_required": "La compañía pide un código de verificación por e-mail, algo que esta versión aún no admite. Avisa en el repositorio de la integración.",
-      "contract_not_found": "Ese número de contrato no pertenece a esta cuenta.",
       "blocked": "La compañía está rechazando peticiones. Espera un rato y vuelve a intentarlo.",
       "cannot_connect": "No se ha podido conectar con la compañía.",
-      "unknown": "Error inesperado."
+      "unknown": "Error inesperado.",
+      "code_required": "Escribe el código o marca «Continuar sin el código».",
+      "invalid_code": "El código es incorrecto o ha caducado.",
+      "web_invalid_auth": "La Oficina Virtual no acepta este e-mail y contraseña, aunque la app sí.",
+      "web_password_expired": "La Oficina Virtual exige una contraseña nueva. Cámbiala en su web y después usa Reconfigurar.",
+      "web_terms_required": "La Oficina Virtual exige aceptar nuevas condiciones. Entra una vez en su web, acéptalas y reintenta.",
+      "web_contract_unclear": "La cuenta tiene varios contratos y no se ha podido identificar cuál está seleccionado en la app."
     },
     "abort": {
       "already_configured": "Esta cuenta ya está configurada.",
@@ -90,23 +113,20 @@
   "options": {
     "step": {
       "init": {
-        "title": "Coste del agua y lectura del contador",
+        "title": "Coste del agua",
         "description": "Elige cómo calcular el coste para el panel de Energía. Home Assistant no permite poner un precio a esta estadística, así que la integración crea una estadística de coste aparte («Coste del agua …») que debes elegir como coste en la fuente de agua del panel.",
         "data": {
           "cost_mode": "Cálculo del coste",
-          "price": "Precio por m³",
-          "meter_reading": "Lectura actual del contador"
+          "price": "Precio por m³"
         },
         "data_description": {
           "cost_mode": "Con facturas, el importe de cada factura (cuotas fijas e impuestos incluidos) se reparte entre las horas de su periodo de facturación (mensual, bimestral o trimestral, según tu compañía) según lo consumido; lo aún no facturado se estima y se corrige al llegar la factura.",
-          "price": "Obligatorio con precio fijo. Con facturas, se usa para estimar lo aún no facturado (vacío: precio medio de la factura más cercana).",
-          "meter_reading": "Opcional. La compañía no publica la lectura del contador: escribe la que marca hoy tu contador y la integración la mantendrá sumando el consumo. Ajústala cuando quieras."
+          "price": "Obligatorio con precio fijo. Con facturas, se usa para estimar lo aún no facturado (vacío: precio medio de la factura más cercana)."
         }
       }
     },
     "error": {
-      "price_required": "Indica un precio mayor que cero.",
-      "no_consumption_yet": "Todavía no hay consumo importado; vuelve a intentarlo cuando aparezcan los datos."
+      "price_required": "Indica un precio mayor que cero."
     }
   },
   "selector": {
@@ -115,6 +135,12 @@
         "none": "Sin coste",
         "fixed": "Precio fijo por m³",
         "invoices": "Importe real de las facturas"
+      }
+    },
+    "web_action": {
+      "options": {
+        "retry": "Reintentar (se envía un código nuevo)",
+        "skip": "Continuar sin la Oficina Virtual"
       }
     }
   }

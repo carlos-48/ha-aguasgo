@@ -3,23 +3,21 @@
     "step": {
       "user": {
         "title": "Global Omnium water company",
-        "description": "Choose your town and enter the e-mail and password you use in the app or the virtual office of your water company.",
+        "description": "Choose your town and enter the e-mail and password you use in the app or the virtual office of your water company. You will then receive a code by e-mail.",
         "data": {
           "town": "Town",
           "email": "E-mail",
-          "password": "Password",
-          "contract": "Contract number (optional)"
+          "password": "Password"
         },
         "data_description": {
           "town": "Town of the supply: it selects the company (Emivasa in the city of València).",
           "email": "E-mail of your account.",
-          "password": "Password of your account.",
-          "contract": "Optional. You can see it in the app, the virtual office or an invoice (e.g. 12345678/001). It is checked when saving and identifies the supply by its real number in Home Assistant. Without it an internal identifier is used and everything works the same. You can add it later with Reconfigure."
+          "password": "Password of your account."
         }
       },
       "reauth_confirm": {
         "title": "Log in again",
-        "description": "The company rejected the login of {email}. Select Submit to retry with the stored password, or type the new one if you changed it.",
+        "description": "The company rejected the login of {email}. Select Submit to retry with the stored password, or type the new one if you changed it. You will then receive a code by e-mail to recover everything missing since the last connection.",
         "data": {
           "password": "Password"
         },
@@ -29,24 +27,49 @@
       },
       "reconfigure": {
         "title": "Reconfigure",
-        "description": "Change the password of {email} or add, change or remove the contract number. History and entities are kept.",
+        "description": "Change the password of {email} or repeat the synchronization with the virtual office (for example, if your meter was replaced). You will receive a code by e-mail. History and entities are kept.",
         "data": {
-          "password": "Password",
-          "contract": "Contract number (optional)"
+          "password": "Password"
         },
         "data_description": {
-          "password": "Leave empty to keep the stored one.",
-          "contract": "Checked when saving. Only the shown number changes; history does not. Leave empty to remove it."
+          "password": "Leave empty to keep the stored one."
+        }
+      },
+      "code": {
+        "title": "Verification code",
+        "description": "The company sent a 6-digit code to {email}. It is used only once, to read the meter index, the contract number, the old invoices and the history from the virtual office. After that the integration stays connected without asking for more codes.",
+        "data": {
+          "code": "Code received by e-mail",
+          "skip_web": "Continue without the code"
+        },
+        "data_description": {
+          "code": "It expires after a few minutes.",
+          "skip_web": "Consumption works the same, but without the meter reading and the contract number, and with fewer old invoices. You can do it later with Reconfigure."
+        }
+      },
+      "web_problem": {
+        "title": "The virtual office could not be used",
+        "description": "The main login is correct. Only the initial synchronization with the virtual office is missing (meter reading, contract number and old invoices).",
+        "data": {
+          "web_action": "What do you want to do"
+        },
+        "data_description": {
+          "web_action": "If you continue without it, you can do it later with Reconfigure."
         }
       }
     },
     "error": {
       "invalid_auth": "Invalid e-mail or password.",
       "verification_required": "The company asks for an e-mailed verification code, which this version does not support yet. Please report it in the integration's repository.",
-      "contract_not_found": "That contract number does not belong to this account.",
       "blocked": "The company is rejecting requests. Wait a while and try again.",
       "cannot_connect": "Could not connect to the company.",
-      "unknown": "Unexpected error."
+      "unknown": "Unexpected error.",
+      "code_required": "Enter the code or select \"Continue without the code\".",
+      "invalid_code": "The code is wrong or has expired.",
+      "web_invalid_auth": "The virtual office does not accept this e-mail and password, although the app does.",
+      "web_password_expired": "The virtual office requires a new password. Change it on its website and then use Reconfigure.",
+      "web_terms_required": "The virtual office requires accepting new terms. Log in once on its website, accept them and retry.",
+      "web_contract_unclear": "The account has several contracts and the one selected in the app could not be identified."
     },
     "abort": {
       "already_configured": "This account is already configured.",
@@ -90,23 +113,20 @@
   "options": {
     "step": {
       "init": {
-        "title": "Water cost and meter reading",
+        "title": "Water cost",
         "description": "Choose how to calculate the cost for the Energy dashboard. Home Assistant does not allow a price on this statistic, so the integration creates a separate cost statistic (\"Water cost …\") that you must pick as the cost of the water source in the dashboard.",
         "data": {
           "cost_mode": "Cost calculation",
-          "price": "Price per m³",
-          "meter_reading": "Current meter reading"
+          "price": "Price per m³"
         },
         "data_description": {
           "cost_mode": "With invoices, each invoice total (fixed fees and taxes included) is spread over the hours of its billing period (monthly, bimonthly or quarterly, depending on your company) according to the water used; what is not invoiced yet is estimated and corrected when the invoice arrives.",
-          "price": "Required for a fixed price. With invoices, used to estimate what is not invoiced yet (empty: average price of the closest invoice).",
-          "meter_reading": "Optional. The company does not publish the meter index: enter what your meter shows today and the integration keeps it up to date by adding the consumption. Adjust it whenever you want."
+          "price": "Required for a fixed price. With invoices, used to estimate what is not invoiced yet (empty: average price of the closest invoice)."
         }
       }
     },
     "error": {
-      "price_required": "Enter a price greater than zero.",
-      "no_consumption_yet": "No consumption imported yet; try again when the data appears."
+      "price_required": "Enter a price greater than zero."
     }
   },
   "selector": {
@@ -115,6 +135,12 @@
         "none": "No cost",
         "fixed": "Fixed price per m³",
         "invoices": "Real invoice amounts"
+      }
+    },
+    "web_action": {
+      "options": {
+        "retry": "Retry (a new code is sent)",
+        "skip": "Continue without the virtual office"
       }
     }
   }

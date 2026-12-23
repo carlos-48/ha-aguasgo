@@ -36,8 +36,8 @@ class AguasGoSensorEntityDescription(SensorEntityDescription):
 def _meter_index(coordinator: AguasGoCoordinator, data: ContractData) -> float | None:  # noqa: ARG001
     """Meter index at the end of the latest published hour (m³).
 
-    The app API does not report the meter index: it is the imported consumption
-    plus the offset calibrated from a reading entered in the options.
+    The app API does not report it: it is the index read once from the website
+    plus the consumption imported since then.
     """
     return coordinator.meter_index
 

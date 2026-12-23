@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 
-from .const import CONF_CONTRACT, CONF_CONTRACT_KEY, CONF_DEVICE_ID
+from .const import CONF_CONTRACT, CONF_CONTRACT_KEY, CONF_DEVICE_ID, CONF_METER_ANCHOR
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -20,6 +20,7 @@ TO_REDACT = {
     CONF_CONTRACT,
     CONF_CONTRACT_KEY,
     CONF_DEVICE_ID,
+    CONF_METER_ANCHOR,
     "unique_id",
     "title",
 }
@@ -36,8 +37,8 @@ async def async_get_config_entry_diagnostics(
         "entry": async_redact_data(entry.as_dict(), TO_REDACT),
         "authenticated": coordinator.client.is_authenticated,
         "history_import_running": coordinator.backfill_running,
-        "contract_reference_given": coordinator.client.contract_reference is not None,
-        "meter_calibrated": coordinator.meter_offset is not None,
+        "website_synchronized": coordinator.meter_anchor is not None,
+        "meter_known": coordinator.meter_index is not None,
         "refreshed_at": data.refreshed_at.isoformat() if data.refreshed_at else None,
         "cost_mode": coordinator.cost_mode,
         "invoices": [

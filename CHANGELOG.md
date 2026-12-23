@@ -3,6 +3,28 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.7] - 2026-12-23
+
+### Added
+
+- **One-time synchronization with the virtual office website**, with a single
+  e-mailed code during setup, reauthentication or reconfiguration. It reads what
+  the app API lacks: meter index, contract number, old invoices and the hourly
+  history (in blocks of about two weeks instead of day by day). It can be skipped
+  and done later with **Reconfigure**.
+- Old invoices are kept in Home Assistant, so changing the cost option keeps
+  using them.
+- After a long absence, the missing hours are recovered in the background.
+
+### Changed
+
+- The **meter reading** no longer has to be typed: it is read from the website
+  once and then follows the consumption of the app. The option to enter it was
+  removed; use **Reconfigure** to read it again.
+- The contract number no longer has to be typed.
+- The website session is closed when the import ends. Its expiry never asks for
+  a reauthentication: only a login rejected by the app does.
+
 ## [2026.12.6] - 2026-12-22
 
 ### Changed

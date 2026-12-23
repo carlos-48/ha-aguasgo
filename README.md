@@ -23,12 +23,8 @@ No está afiliada a Global Omnium. Solo **lee** datos: nunca modifica nada de tu
 
 Funciona con las webs del grupo **Global Omnium** que comparten la misma
 Oficina Virtual. Todas tienen el mismo acceso en dos pasos (comprobado); con una
-cuenta real solo se ha probado Emivasa. Elige en la configuración la web en la
-que entras normalmente:
-
-| Compañía | Web | Zona |
-| --- | --- | --- |
-| **Emivasa** (Empresa Mixta Valenciana de Aguas) | [emivasa.es](https://www.emivasa.es) | València ciudad |
+cuenta real solo se ha probado Emivasa. En la configuración
+solo tienes que elegir tu municipio.es](https://www.emivasa.es) | València ciudad |
 | **Aguas de Valencia** | [aguasdevalencia.es](https://www.aguasdevalencia.es) | Área metropolitana y Comunitat Valenciana |
 | **Egevasa** (Empresa General Valenciana del Agua) | [egevasa.es](https://www.egevasa.es) | Municipios de la provincia de Valencia |
 | **Aigües de Sagunt** | [aiguesdesagunt.es](https://www.aiguesdesagunt.es) | Sagunto / Sagunt |
@@ -57,17 +53,14 @@ water meter, Spain.*
   contrato, con todo el **histórico disponible** importado en la primera
   instalación (en cuentas reales llega a varios años atrás), para comparar con
   años anteriores.
-- **Hora de la última lectura publicada** y **lectura del contador** (m³),
-  esta última opcional: la compañía no la publica, así que la calibras tú una
-  vez (ver [Lectura del contador](#lectura-del-contador)).
+- **Lectura del contador** (m³) y **hora de la última lectura publicada**.
 - **Coste del agua** opcional para el panel de Energía: precio fijo por m³ o
   importe real de tus facturas, con todo el histórico.
 - **Consumo nocturno continuo**: sensor binario que se activa cuando la
   compañía avisa de consumo continuo por la noche (posible fuga).
-- Usa la misma conexión que la **app oficial**: solo e-mail y contraseña, sin
-  códigos por e-mail ni sesiones que caducan. Reautenticación y cambios
-  (contraseña, número de contrato) desde la interfaz, sin borrar la integración.
-  Diagnósticos sin datos personales.
+- **Un solo código por e-mail, al instalarla**: después usa la misma conexión que
+  la **app oficial**, que se renueva sola. Reautenticación y cambios desde la
+  interfaz, sin borrar la integración. Diagnósticos sin datos personales.
 
 <!-- ha-marketplace:exclude-start -->
 ## Instalación
@@ -97,17 +90,18 @@ configuración y reinicia.
 1. **Ajustes → Dispositivos y servicios → Añadir integración → AguasGo**.
 2. Elige tu **municipio** y escribe el **e-mail** y la **contraseña** con los
    que entras en la app o en la Oficina Virtual.
-3. **Número de contrato (opcional)**: lo ves en la app, en la Oficina Virtual o
-   en cualquier factura (formato `12345678/001`). Se comprueba con la compañía
-   al guardar y sirve para que Home Assistant muestre el suministro con su
-   número real (nombre del dispositivo y de las estadísticas). Si prefieres no
-   darlo, la integración usa un identificador interno (por ejemplo
-   `S1A2B3C4D5E`) y **funciona igual**. Puedes añadirlo, cambiarlo o quitarlo
-   más tarde en **⋮ → Reconfigurar**, sin borrar la integración ni perder el
-   historial.
+3. Escribe el **código de 6 dígitos** que te llega por e-mail. Se usa una sola
+   vez, para leer de la Oficina Virtual lo que la app no da: la **lectura del
+   contador**, el **número de contrato**, las **facturas antiguas** y el
+   **histórico** de consumo.
+
+Si no quieres usar el código, marca **Continuar sin el código**: el consumo
+funciona igual, pero sin lectura del contador ni número de contrato (se usa un
+identificador interno, por ejemplo `S1A2B3C4D5E`) y con menos facturas antiguas.
+Puedes hacerlo más tarde en **⋮ → Reconfigurar**, sin perder el historial.
 
 La primera importación del histórico se hace en segundo plano y puede tardar
-unos minutos (unos 5 minutos para 5 años de datos horarios).
+varios minutos.
 
 ## Panel de Energía (consumo de agua)
 
@@ -202,9 +196,9 @@ se recalcula todo el histórico automáticamente.
   periodos con factura coinciden al céntimo. Otras periodicidades están
   cubiertas por las pruebas automáticas, pero no se han probado con cuentas
   reales.
-- Las facturas se consultan una vez al día. La compañía ofrece las de los
-  **últimos ~3 años**: el coste de horas más antiguas que ya estuviera
-  calculado se conserva tal cual; si no lo estaba, se estima.
+- Las facturas se consultan una vez al día en la app, que solo ofrece las de los
+  **últimos ~3 años**. Las anteriores se leen de la Oficina Virtual al usar el
+  código y se guardan en tu Home Assistant (fechas, periodos e importes).
 - Si la compañía no responde al pedir las facturas, el consumo se sigue
   actualizando y el coste se completa en la siguiente consulta.
 
@@ -220,26 +214,24 @@ se recalcula todo el histórico automáticamente.
 
 ### Conexión y reautenticación
 
-- La integración usa la API de la **app oficial** con tu e-mail y contraseña.
-  No pide códigos por e-mail: cuando el acceso caduca (cada ~20 minutos) vuelve
-  a iniciar sesión sola, así que los reinicios o apagados de Home Assistant no
-  le afectan.
-- Solo si la compañía **rechaza la contraseña** (la cambiaste, caducó…) Home
-  Assistant muestra una notificación de **reautenticación** en *Ajustes*:
-  pulsa **Reconfigurar**, escribe la nueva y **Enviar**. No se pierde ningún
-  dato: al volver, la estadística recupera las horas pendientes.
+- **Día a día se usa la API de la app oficial** con tu e-mail y contraseña.
+  Cuando el acceso caduca (cada ~20 minutos) la integración vuelve a iniciar
+  sesión sola, también tras un reinicio o un apagado de Home Assistant.
+- **La Oficina Virtual solo se usa justo después de escribir un código.** Al
+  terminar de importar el histórico, la integración cierra esa sesión. Si
+  caduca antes, sigue con la app: nunca se te pide un código por eso.
+- Solo si la app **rechaza el inicio de sesión** (cambiaste la contraseña,
+  caducó…) Home Assistant muestra una notificación de **reautenticación**. Se
+  inicia sesión en las dos: contraseña y un código nuevo. Así se recupera todo lo
+  que falte, tanto si han pasado unas horas como varios años.
 - Puedes usar a la vez la app o la Oficina Virtual: no cierran la conexión de
   Home Assistant.
-- Si algún día la compañía empezara a pedir un código por e-mail al iniciar
-  sesión, la integración lo indicará con un error claro.
 
 ### Lectura del contador
 
-La compañía no publica la lectura del contador en la app. Para tener el sensor
-**Lectura del contador**, ve a **Configurar** y escribe en *Lectura actual del
-contador* lo que marca hoy tu contador: la integración la mantiene sumando el
-consumo importado. Si con el tiempo se desvía (fugas no registradas, cambio de
-contador…), vuelve a escribirla. Sin calibrar, el sensor aparece como
+Se lee una vez de la Oficina Virtual, con el código, y después se mantiene
+sumando el consumo que publica la app. Si te cambian el contador, usa
+**⋮ → Reconfigurar** para volver a leerla. Sin el código, el sensor aparece como
 *desconocido*.
 
 ### Datos

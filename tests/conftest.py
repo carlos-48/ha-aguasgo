@@ -10,11 +10,14 @@ from unittest.mock import MagicMock, patch
 import pytest
 from aguasgo import (
     AguasGoAppClient,
+    AguasGoClient,
     BilledReading,
     Contract,
     HourlyConsumption,
     HourlyReading,
     Invoice,
+    OtpChallenge,
+    SessionState,
     Town,
 )
 from aguasgo.const import LOCAL_TZ
@@ -73,13 +76,14 @@ def hourly(start: date, end: date, *, until: datetime | None = None) -> HourlyCo
     stop = datetime.combine(end + timedelta(days=1), datetime.min.time(), LOCAL_TZ).astimezone(UTC)
     if until is not None:
         stop = min(stop, until)
-    meter = 400.0
     while moment < stop:
-        liters = 2.0 if moment.astimezone(LOCAL_TZ).hour == 8 else 0.0
+        local = moment.astimezone(LOCAL_TZ)
+        liters = 2.0 if local.hour == 8 else 0.0
+        # Index at the start of the hour: 400 m³ on HISTORY_START, 2 L per day since.
+        meter = 400.0 + 0.002 * ((local.date() - HISTORY_START).days + (local.hour > 8))
         readings.append(
             HourlyReading(start=moment, consumption_liters=liters, meter_reading_m3=meter)
         )
-        meter += liters / 1000
         moment += timedelta(hours=1)
     return HourlyConsumption(readings=tuple(readings), alarms=())
 
@@ -156,6 +160,32 @@ def mock_client() -> Generator[MagicMock]:
         patch("custom_components.aguasgo.config_flow.async_create_client", return_value=client),
         patch("custom_components.aguasgo.async_create_client", return_value=client),
         patch("custom_components.aguasgo.config_flow.AguasGoAppClient", return_value=client),
+    ):
+        yield client
+
+
+CHALLENGE = OtpChallenge(email=EMAIL, password=PASSWORD, login_use="u", user_token="t", state="s")
+WEB_SESSION = SessionState(
+    base_url="https://www.emivasa.es",
+    cookies={"ASP.NET_SessionId": "x"},
+    authenticated_at=datetime(2026, 12, 19, 10, tzinfo=UTC),
+)
+
+
+@pytest.fixture
+def mock_web() -> Generator[MagicMock]:
+    """Return a mocked website client used by the flow and the history import."""
+    client = MagicMock(spec=AguasGoClient)
+    client.login.return_value = CHALLENGE
+    client.verify_otp.return_value = None
+    client.get_contracts.return_value = [CONTRACT]
+    client.export_session.return_value = WEB_SESSION
+    client.get_hourly_consumption.side_effect = serve_history(None)
+    client.get_billed_readings.return_value = BILLED
+    client.get_invoices.return_value = INVOICES
+    with (
+        patch("custom_components.aguasgo.config_flow.async_create_web_client", return_value=client),
+        patch("custom_components.aguasgo.coordinator.async_create_web_client", return_value=client),
     ):
         yield client
 
