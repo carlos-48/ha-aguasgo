@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -50,6 +51,7 @@ from custom_components.aguasgo.cost import cost_statistic_id
 from custom_components.aguasgo.diagnostics import async_get_config_entry_diagnostics
 from custom_components.aguasgo.statistics import (
     async_backfill_readings,
+    async_correct_website_days,
     clock_back_days,
     statistic_id,
     statistic_name,
@@ -956,3 +958,70 @@ def test_clock_back_days() -> None:
         *hourly(date(2026, 10, 24), date(2026, 10, 24)).readings,
     ]
     assert clock_back_days(readings) == [date(2024, 10, 27), date(2025, 10, 26)]
+
+
+@pytest.mark.parametrize("cost_mode", ["none", COST_MODE_INVOICES])
+async def test_negative_hours_are_corrected(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    mock_entry: MockConfigEntry,
+    frozen_time: FrozenDateTimeFactory,
+    cost_mode: str,
+) -> None:
+    """Hours at -1 L imported by older versions take the app's value."""
+    bad = {date(2026, 9, 10), date(2026, 11, 20)}
+    good = serve_history(NOW - timedelta(days=1))
+
+    def with_negatives(start: date, end: date) -> HourlyConsumption:
+        result = good(start, end)
+        return HourlyConsumption(
+            readings=tuple(
+                replace(r, consumption_liters=-1.0)
+                if (local := r.start.astimezone(LOCAL_TZ)).date() in bad and local.hour == 3
+                else r
+                for r in result.readings
+            )
+        )
+
+    hass.config_entries.async_update_entry(mock_entry, options={CONF_COST_MODE: cost_mode})
+    _anchor(mock_entry, hass, NOW.replace(minute=0) - timedelta(days=2))
+    mock_client.get_hourly_consumption.side_effect = with_negatives
+    await _setup(hass, mock_entry)
+    days = (NOW.astimezone(LOCAL_TZ).date() - HISTORY_START).days
+    assert (await _last_stat(hass))["sum"] == pytest.approx(2.0 * days - 2)
+
+    # The app fails first: nothing changes and it is retried in the next refresh.
+    def failing(start: date, end: date) -> HourlyConsumption:
+        if start in bad:
+            raise AguasGoConnectionError("down")
+        return good(start, end)
+
+    for source, total in ((failing, 2.0 * days - 2), (good, 2.0 * days), (failing, 2.0 * days)):
+        mock_client.get_hourly_consumption.side_effect = source
+        frozen_time.tick(timedelta(hours=2))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+        await async_wait_recording_done(hass)
+        assert (await _last_stat(hass))["sum"] == pytest.approx(total)
+        meter = hass.states.get(METER)
+        assert meter is not None
+        assert float(meter.state) == pytest.approx(400 + 0.002 * days)
+    if cost_mode == COST_MODE_INVOICES:
+        assert await _last_cost(hass) == pytest.approx(61.0 + (2.0 * days - 122.0) * 0.5)
+    assert _no_reauth(hass)
+
+
+async def test_correct_website_days(mock_client: MagicMock) -> None:
+    """Only impossible days are replaced, and never with fewer hours."""
+    day, other = date(2026, 9, 10), date(2026, 9, 11)
+    readings = list(hourly(day, other).readings)
+    readings[3] = replace(readings[3], consumption_liters=-1.0)
+    readings[30] = replace(readings[30], consumption_liters=1.0)
+    mock_client.get_hourly_consumption.side_effect = serve_history(NOW)
+    fixed = await async_correct_website_days(mock_client, readings)
+    assert len(fixed) == 48
+    assert fixed[3].consumption_liters == 0.0
+    assert fixed[30].consumption_liters == 1.0
+    mock_client.get_hourly_consumption.assert_awaited_once_with(day, day)
+    mock_client.get_hourly_consumption.side_effect = serve_history(readings[5].start)
+    assert await async_correct_website_days(mock_client, readings) == readings

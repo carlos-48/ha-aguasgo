@@ -1226,7 +1226,7 @@ wheels = [
 
 [[package]]
 name = "ha-aguasgo"
-version = "2026.12.7"
+version = "2026.12.8"
 source = { virtual = "." }
 
 [package.dev-dependencies]

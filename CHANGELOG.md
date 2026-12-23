@@ -3,6 +3,14 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.8] - 2026-12-23
+
+### Fixed
+
+- Some hours had a consumption of -1 L: once a day the website adjusts the
+  rounding of its hours. Those hours now take the app's value, and the history
+  already imported is corrected automatically, including its cost.
+
 ## [2026.12.7] - 2026-12-23
 
 ### Added

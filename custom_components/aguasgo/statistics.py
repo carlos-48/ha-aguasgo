@@ -183,16 +183,25 @@ def clock_back_days(readings: Sequence[HourlyReading]) -> list[date]:
     return result
 
 
-async def async_restore_repeated_hours(
-    client: AguasGoAppClient, readings: list[HourlyReading]
+async def async_correct_website_days(
+    client: AguasGoAppClient, readings: Sequence[HourlyReading]
 ) -> list[HourlyReading]:
-    """Replace the 25-hour days with the app's data: the website drops an hour."""
-    for day in clock_back_days(readings):
+    """Replace the website's impossible days with the app's data.
+
+    The website drops the repeated hour of the 25-hour days, and once a day it
+    adjusts the rounding of the hours to the meter index, which leaves some hours
+    at -1 L. Positive adjustments are kept: they make the total match the meter.
+    """
+    by_day: dict[date, list[HourlyReading]] = {}
+    for reading in readings:
+        by_day.setdefault(reading.start.astimezone(LOCAL_TZ).date(), []).append(reading)
+    negative = {day for day, rows in by_day.items() if any(r.consumption_liters < 0 for r in rows)}
+    for day in sorted(negative | set(clock_back_days(readings))):
         full = (await client.get_hourly_consumption(day, day)).readings
-        others = [r for r in readings if r.start.astimezone(LOCAL_TZ).date() != day]
-        if len(full) > len(readings) - len(others):
-            readings = [*others, *full]
-    return readings
+        rows = by_day.get(day, [])
+        if len(full) > len(rows) or (day in negative and len(full) == len(rows)):
+            by_day[day] = list(full)
+    return [reading for rows in by_day.values() for reading in rows]
 
 
 def async_import(

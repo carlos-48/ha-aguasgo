@@ -235,7 +235,9 @@ se recalcula todo el histórico automáticamente.
 
 Se lee una vez de la Oficina Virtual, con el código, y después se mantiene
 sumando el consumo que publica la app. Si te cambian el contador, usa
-**⋮ → Reconfigurar** para volver a leerla. Sin el código, el sensor aparece como
+**⋮ → Reconfigurar** para volver a leerla. La app redondea cada hora, así que la
+lectura puede quedarse algo corta con el tiempo (en una cuenta real, unos 0,5 L
+al día); **Reconfigurar** también la ajusta. Sin el código, el sensor aparece como
 *desconocido*.
 
 ### Datos

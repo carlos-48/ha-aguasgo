@@ -51,11 +51,11 @@ from .cost import (
 from .helpers import async_create_web_client
 from .statistics import (
     async_backfill_readings,
+    async_correct_website_days,
     async_get_hourly_values,
     async_get_last_statistic,
     async_get_sum_at,
     async_import,
-    async_restore_repeated_hours,
     build_statistics,
     statistic_id,
     statistic_metadata,
@@ -124,6 +124,8 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         self._web_store = web_store
         self._web_pending = True
         """Whether a stored website session may still have to be used or closed."""
+        self._history_checked = False
+        """Whether the imported history was searched for impossible hours."""
         self._history_task: asyncio.Task[None] | None = None
         self.cost_mode: str = config_entry.options.get(CONF_COST_MODE, COST_MODE_NONE)
         price = config_entry.options.get(CONF_PRICE)
@@ -229,6 +231,10 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             await self._async_sync_cost(tariff, readings, last_start)
         if self._web_pending:
             await self._async_close_web(await self._async_open_web())
+        if not self._history_checked:
+            self._history_task = self.config_entry.async_create_background_task(
+                self.hass, self._async_repair_history(), f"{DOMAIN} history check"
+            )
 
     # Cost ---------------------------------------------------------------------------
 
@@ -378,7 +384,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         except AguasGoError as err:
             _LOGGER.info("The website stopped answering, continuing with the app: %s", err)
             return None
-        return await async_restore_repeated_hours(self.client, readings) if readings else None
+        return await async_correct_website_days(self.client, readings) if readings else None
 
     async def _async_import_history(self, last: tuple[datetime, float] | None) -> None:
         """Import the missing history, preferably from the website."""
@@ -419,6 +425,35 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             await get_instance(self.hass).async_block_till_done()
             self._history_task = None
             await self.async_request_refresh()
+
+    async def _async_repair_history(self) -> None:
+        """Correct the negative hours imported from the website by older versions."""
+        await get_instance(self.hass).async_block_till_done()
+        stat_id = statistic_id(self.site_id, self.contract_key)
+        hours = await async_get_hourly_values(self.hass, stat_id)
+        negative = sum(liters < 0 for _, liters in hours)
+        if not negative:
+            self._history_checked = True
+            return
+        try:
+            readings = await async_correct_website_days(
+                self.client,
+                [HourlyReading(start=start, consumption_liters=liters) for start, liters in hours],
+            )
+            tariff = await self._async_tariff()
+        except AguasGoError as err:
+            _LOGGER.info("Could not correct the negative hours, it will be retried: %s", err)
+            return
+        self._history_checked = True
+        rows = build_statistics(readings, None, 0.0)
+        await self._async_import_consumption(rows)
+        self.total_liters = float(rows[-1]["sum"] or 0.0)
+        # The cost is calculated from the hours in the database.
+        await get_instance(self.hass).async_block_till_done()
+        if tariff is not None:
+            await self._async_rebuild_cost(tariff, [])
+        self.async_update_listeners()
+        _LOGGER.info("Corrected %d negative hours of water consumption", negative)
 
     @property
     def backfill_running(self) -> bool:
