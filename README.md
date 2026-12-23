@@ -24,7 +24,11 @@ No está afiliada a Global Omnium. Solo **lee** datos: nunca modifica nada de tu
 Funciona con las webs del grupo **Global Omnium** que comparten la misma
 Oficina Virtual. Todas tienen el mismo acceso en dos pasos (comprobado); con una
 cuenta real solo se ha probado Emivasa. En la configuración
-solo tienes que elegir tu municipio.es](https://www.emivasa.es) | València ciudad |
+solo tienes que elegir tu municipio:
+
+| Compañía | Web | Zona |
+| --- | --- | --- |
+| **Emivasa** (Empresa Mixta Valenciana de Aguas) | [emivasa.es](https://www.emivasa.es) | València ciudad |
 | **Aguas de Valencia** | [aguasdevalencia.es](https://www.aguasdevalencia.es) | Área metropolitana y Comunitat Valenciana |
 | **Egevasa** (Empresa General Valenciana del Agua) | [egevasa.es](https://www.egevasa.es) | Municipios de la provincia de Valencia |
 | **Aigües de Sagunt** | [aiguesdesagunt.es](https://www.aiguesdesagunt.es) | Sagunto / Sagunt |
