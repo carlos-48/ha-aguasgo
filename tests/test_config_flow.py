@@ -18,12 +18,15 @@ from aguasgo import (
     AguasGoTermsAcceptanceRequiredError,
     AguasGoVerificationRequiredError,
     Contract,
+    get_site,
 )
+from aguasgo.app_client import BUSINESS_CODES
 from homeassistant.config_entries import SOURCE_USER, ConfigFlowResult
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.aguasgo.const import (
+    APP_SITE_COMPANY,
     CONF_APP_SITE,
     CONF_CODE,
     CONF_CONTRACT,
@@ -135,15 +138,11 @@ async def test_flow_without_code(
     mock_web.verify_otp.assert_not_called()
 
 
-async def test_town_without_website(
-    hass: HomeAssistant, mock_client: MagicMock, mock_web: MagicMock
-) -> None:
-    """Towns whose company has no known website are set up with the app only."""
-    result = await _configure(hass, await _start(hass), {**USER_INPUT, CONF_TOWN: "09|001"})
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"][CONF_SITE] == "global_omnium"
-    assert result["data"][CONF_CONTRACT_KEY] == "S0123ABCDEF"
-    mock_web.login.assert_not_called()
+def test_every_town_has_a_website() -> None:
+    """Accounts belong to one company: never fall back to another website."""
+    assert set(APP_SITE_COMPANY) == set(BUSINESS_CODES)
+    for company in APP_SITE_COMPANY.values():
+        assert get_site(company).id == company
 
 
 async def test_website_login_without_code(

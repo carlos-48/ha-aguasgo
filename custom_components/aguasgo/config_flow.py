@@ -65,7 +65,6 @@ from .const import (
     COST_MODE_FIXED,
     COST_MODE_NONE,
     COST_MODES,
-    DEFAULT_COMPANY,
     DOMAIN,
     WEB_ACTION_RETRY,
     WEB_ACTION_SKIP,
@@ -218,7 +217,7 @@ class AguasGoConfigFlow(ConfigFlow, domain=DOMAIN):
                 t for t in self._towns if t.site_code == site_code and t.town_code == town_code
             )
             email = user_input[CONF_EMAIL].strip()
-            company = APP_SITE_COMPANY.get(site_code, DEFAULT_COMPANY)
+            company = APP_SITE_COMPANY[site_code]
             await self.async_set_unique_id(build_unique_id(company, email))
             self._abort_if_unique_id_configured()
             data = {
@@ -296,9 +295,7 @@ class AguasGoConfigFlow(ConfigFlow, domain=DOMAIN):
     # Website synchronization (optional) -----------------------------------------------
 
     async def _async_start_web(self) -> ConfigFlowResult:
-        """Log in to the website, which e-mails a code (if the town has a website)."""
-        if self._data[CONF_APP_SITE] not in APP_SITE_COMPANY:
-            return self._async_finish()
+        """Log in to the website, which e-mails a code."""
         self._web = async_create_web_client(self.hass, self._data[CONF_SITE])
         try:
             self._challenge = await self._web.login(

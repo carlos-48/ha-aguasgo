@@ -9,7 +9,7 @@ dependencies = []
 
 [dependency-groups]
 dev = [
-    "aguasgo-py==2026.12.3",
+    "aguasgo-py==2026.12.4",
     "mypy>=1.15",
     "pre-commit>=4.0",
     "pytest-cov>=7.0",

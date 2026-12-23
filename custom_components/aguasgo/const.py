@@ -39,21 +39,19 @@ APP_SITE_COMPANY: Final[dict[str, str]] = {
     "03": "aigues_catalunya",
     "05": "aigues_sagunt",
     "08": "aguas_altea",
+    "09": "aguas_teruel",
     "10": "aigues_tortosa",
     "14": "aigues_altafulla",
     "15": "sastesa",
     "17": "aigues_morella",
     "20": "aigues_malgrat",
     "21": "aguas_chiva",
+    "91": "campillo_altobuey",
     "98": "global_omnium_inversiones",
     "99": "global_omnium",
 }
-"""Company website of each app site code (every website states its own code).
-
-Towns with other codes have no known website: they are set up with the app only.
-"""
+"""Company website of each app site code (every website states its own code)."""
 COMPANY_APP_SITE: Final = {company: code for code, company in APP_SITE_COMPANY.items()}
-DEFAULT_COMPANY: Final = "global_omnium"
 
 DATA_REFRESH_INTERVAL: Final = timedelta(hours=2)
 """How often consumption is fetched (each refresh logs in: tokens last 20 minutes)."""

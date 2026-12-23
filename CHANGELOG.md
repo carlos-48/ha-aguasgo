@@ -7,11 +7,10 @@ then `2026.12.1` for later fixes in the same month).
 
 ### Fixed
 
-- The website of Aguas de Valencia, Egevasa, Aigües de Catalunya, Sastesa and
-  Global Omnium Inversiones is now used for their towns: the generic one was
-  used, where their customers have no account, so the synchronization with the
-  e-mailed code could not work.
-- Towns whose company has no known website skip the code step.
+- Every town now uses the website of its own company. The generic one was used
+  for Aguas de Valencia, Egevasa, Aigües de Catalunya, Sastesa, Aguas de Teruel,
+  Campillo de Altobuey and Global Omnium Inversiones, where their customers have
+  no account, so the synchronization with the e-mailed code could not work.
 
 ### Added
 

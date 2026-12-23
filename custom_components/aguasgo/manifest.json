@@ -23,7 +23,7 @@
     "aguasgo"
   ],
   "requirements": [
-    "aguasgo-py==2026.12.3"
+    "aguasgo-py==2026.12.4"
   ],
   "version": "2026.12.9"
 }

@@ -58,7 +58,6 @@ ENTRY_DATA = {
 TOWNS = [
     Town(name="VALÈNCIA", town_code="010", site_code="01"),
     Town(name="ÀGER", town_code="025", site_code="03"),
-    Town(name="TERUEL", town_code="001", site_code="09"),
 ]
 
 CONTRACT = Contract(

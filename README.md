@@ -41,11 +41,11 @@ si usas otra, cuenta en una
 | **Aigües Malgrat** | [aiguesmalgrat.cat](https://www.aiguesmalgrat.cat) | Malgrat de Mar |
 | **Aigües d'Altafulla** | [aiguesaltafulla.cat](https://www.aiguesaltafulla.cat) | Altafulla |
 | **Sastesa** | [sastesa.es](https://www.sastesa.es) | Monreal del Campo, Oliete y Villarquemado (Teruel) |
+| **Aguas de Teruel** | [aguasdeteruel.es](https://www.aguasdeteruel.es) | Teruel y sus barrios |
+| **Campillo de Altobuey** | [campillodealtobuey.globalomnium.com](https://campillodealtobuey.globalomnium.com) | Campillo de Altobuey (Cuenca) |
 | **Global Omnium** | [globalomnium.com](https://www.globalomnium.com) | Otros municipios del grupo |
 | **Global Omnium Inversiones** | [globalomniuminversiones.com](https://www.globalomniuminversiones.com) | Otros municipios del grupo |
 
-En **Teruel** y sus barrios y en **Campillo de Altobuey** la integración funciona
-solo con la app: sin código, sin lectura del contador y con menos facturas antiguas.
 
 *Palabras clave: contador de agua, consumo de agua, agua Valencia, Emivasa,
 Aguas de Valencia, Egevasa, Global Omnium, Oficina Virtual, lectura del contador,

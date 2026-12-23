@@ -24,7 +24,7 @@ wheels = [
 
 [[package]]
 name = "aguasgo-py"
-version = "2026.12.3"
+version = "2026.12.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
@@ -32,9 +32,9 @@ dependencies = [
     { name = "tzdata", marker = "sys_platform == 'win32'" },
     { name = "yarl" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/75/37/f0b6cb29df537e430077bafe2944a8b04b65c8d66327e08b6d654497617e/aguasgo_py-2026.12.3.tar.gz", hash = "sha256:b9bbbcd51349f1ac568018fbd128f000889b73d00377053839856926c3ad8c2a", size = 42372, upload-time = "2026-12-22T20:25:56.625Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/59/43/9267525a775368ff425ea77c64ded415957884068761389724b7a0b2dedf/aguasgo_py-2026.12.4.tar.gz", hash = "sha256:dd910c1011eef19494fa150785585af8f5b921202ad87ed47d0636b25c460e57", size = 42532, upload-time = "2026-12-23T11:17:03.346Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f7/b5/f0be57bcc2aff4694134d5ef50cd4ef4b0f4a99a485d99d4e84feba791a7/aguasgo_py-2026.12.3-py3-none-any.whl", hash = "sha256:6498788f7fd67e5ee80896881c1b657fd07a6f96068f67628107d4a8a177675f", size = 31759, upload-time = "2026-12-22T20:25:55.45Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/67/bdc7324b5b6d6a01a3a54e6147708daef602cfe929438abe02d056d79acd/aguasgo_py-2026.12.4-py3-none-any.whl", hash = "sha256:59a0323f6f5675ca926e0a718c9e79d83354b1d6553684db135c9c9f6d81c5a3", size = 31866, upload-time = "2026-12-23T11:17:02.297Z" },
 ]
 
 [[package]]
@@ -1201,7 +1201,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "aguasgo-py", specifier = "==2026.12.3" },
+    { name = "aguasgo-py", specifier = "==2026.12.4" },
     { name = "mypy", specifier = ">=1.15" },
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pytest-cov", specifier = ">=7.0" },
