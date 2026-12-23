@@ -246,6 +246,8 @@ class WebStore:
         self._session: Store[dict[str, Any]] = Store(
             hass, SESSION_STORE_VERSION, session_store_key(unique_id), private=True
         )
+        self._session_removed = False
+        """Home Assistant 2026.10 may still return data that was just removed."""
         self._archive: Store[dict[str, Any]] = Store(
             hass, ARCHIVE_STORE_VERSION, archive_store_key(unique_id), private=True
         )
@@ -268,6 +270,7 @@ class WebStore:
         archive = (await self.async_load_archive()).updated_with(snapshot.archive)
         await self._archive.async_save(archive.to_dict())
         await self._session.async_save(session.to_dict())
+        self._session_removed = False
 
     async def async_load_archive(self) -> BillingArchive:
         """Return the billing archive (empty without a website synchronization)."""
@@ -276,8 +279,7 @@ class WebStore:
 
     async def async_load_session(self) -> SessionState | None:
         """Return the website session waiting to be used, if any."""
-        data = await self._session.async_load()
-        if not data:
+        if self._session_removed or not (data := await self._session.async_load()):
             return None
         try:
             return SessionState.from_dict(data)
@@ -287,6 +289,7 @@ class WebStore:
 
     async def async_remove_session(self) -> None:
         """Forget the website session."""
+        self._session_removed = True
         await self._session.async_remove()
 
     async def async_remove(self) -> None:
