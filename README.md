@@ -255,9 +255,76 @@ pierde a ratos deja horas a cero y solo se notará en los avisos de consumo alto
 
 ### Recibir el aviso en el móvil
 
-Importa este blueprint, elige los avisos y la acción:
+La integración incluye un **blueprint**: una plantilla que crea la automatización
+por ti. No hace falta reiniciar Home Assistant ni escribir código.
+
+**1. Importa el blueprint** (solo la primera vez). Pulsa el botón y después
+**Importar blueprint**:
 
 [![Importar blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fcarlos-48%2Fha-aguasgo%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Faguasgo%2Favisos_agua.yaml)
+
+Si el botón no funciona, ve a **Ajustes → Automatizaciones y escenas →
+Blueprints → Importar blueprint** y pega esta dirección:
+
+```text
+https://github.com/carlos-48/ha-aguasgo/blob/main/blueprints/automation/aguasgo/avisos_agua.yaml
+```
+
+**2. Crea la automatización.** En la lista de blueprints, pulsa **AguasGo - Avisos
+de fuga y consumo de agua**.
+
+**3. Elige los avisos** que quieres recibir. Puedes seleccionar varios.
+
+**4. Elige la acción.** De fábrica crea una notificación dentro de Home Assistant.
+Para recibirla en el móvil necesitas la app Home Assistant Companion:
+
+1. Borra la acción que viene puesta y pulsa **Añadir acción**.
+2. Busca **notificación** y elige la de tu móvil (*mobile_app_…*).
+3. Escribe `{{ message }}` en el mensaje y `{{ title }}` en el título. El
+   blueprint los sustituye por el texto del aviso, por ejemplo: *El agua no ha
+   dejado de correr durante 26 horas, desde el 18/07 a las 23:00, con 30 L/h como
+   mínimo.*
+
+Puedes añadir más acciones: otro móvil, Telegram, un altavoz, una luz…
+
+**5. Guarda** y ponle un nombre.
+
+Conviene crear **dos automatizaciones** con el mismo blueprint: una para *Posible
+fuga* y *Caudal alto continuado*, con prioridad alta, y otra para los avisos de
+consumo alto. Este es un ejemplo de la primera (menú ⋮ → **Editar en YAML**;
+cambia los nombres de los sensores y del móvil por los tuyos):
+
+```yaml
+alias: Aviso de fuga de agua
+use_blueprint:
+  path: carlos-48/avisos_agua.yaml
+  input:
+    sensors:
+      - binary_sensor.posible_fuga
+      - binary_sensor.caudal_alto_continuado
+    actions:
+      - action: notify.mobile_app_mi_movil
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          data:
+            channel: Fugas de agua
+            importance: high
+            priority: high
+            ttl: 0
+```
+
+Notas:
+
+- Recibes **un aviso cuando el sensor se activa**. No se repite mientras siga
+  activo.
+- El botón **Ejecutar** no sirve para probarla: el texto sale del sensor que la
+  activa. Para probarla, ve a **Herramientas** (antes *Herramientas para
+  desarrolladores*) **→ Estados**, elige el sensor, pon el estado `on` y pulsa **Establecer estado**. El sensor recupera su
+  valor real en la siguiente consulta (cada 2 horas).
+- Los **límites** no están en la automatización, sino en **AguasGo → Configurar**.
+- Si se publica una versión nueva del blueprint, usa **⋮ → Volver a importar
+  blueprint**.
 
 ## Cómo funciona y limitaciones
 
