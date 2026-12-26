@@ -26,14 +26,23 @@ from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.data_entry_flow import FlowResultType
 
 from custom_components.aguasgo.const import (
+    ALERTS,
     APP_SITE_COMPANY,
+    CONF_ALERTS,
     CONF_APP_SITE,
     CONF_CODE,
     CONF_CONTRACT,
     CONF_CONTRACT_KEY,
     CONF_COST_MODE,
     CONF_DEVICE_ID,
+    CONF_ENABLED,
+    CONF_HOURS,
+    CONF_MAX_LITERS,
+    CONF_MAX_PERCENT,
     CONF_METER_ANCHOR,
+    CONF_MIN_EXTRA,
+    CONF_MIN_FLOW,
+    CONF_PERIODS,
     CONF_PRICE,
     CONF_SITE,
     CONF_SKIP_WEB,
@@ -43,6 +52,7 @@ from custom_components.aguasgo.const import (
     COST_MODE_INVOICES,
     DOMAIN,
 )
+from custom_components.aguasgo.usage import alert_settings
 from custom_components.aguasgo.web import WebStore
 
 from .conftest import CHALLENGE, CONTRACT, EMAIL, PASSWORD, REFERENCE, SITE, UNIQUE_ID, WEB_SESSION
@@ -294,11 +304,22 @@ async def test_reconfigure_adds_the_website_data(
     assert CONF_METER_ANCHOR in mock_entry.data
 
 
-async def test_options_flow(
+async def _options(hass: HomeAssistant, entry: MockConfigEntry, step: str) -> ConfigFlowResult:
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.MENU
+    assert result["menu_options"] == ["cost", *ALERTS]
+    return await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": step}
+    )
+
+
+async def test_options_cost(
     hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry
 ) -> None:
-    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
-    assert result["type"] is FlowResultType.FORM
+    """The cost is configured without touching the alerts."""
+    alerts = {"leak": {CONF_ENABLED: False}}
+    hass.config_entries.async_update_entry(mock_entry, options={CONF_ALERTS: alerts})
+    result = await _options(hass, mock_entry, "cost")
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {CONF_COST_MODE: COST_MODE_FIXED}
     )
@@ -307,9 +328,52 @@ async def test_options_flow(
         result["flow_id"], {CONF_COST_MODE: COST_MODE_FIXED, CONF_PRICE: 1.2181}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert mock_entry.options == {CONF_COST_MODE: COST_MODE_FIXED, CONF_PRICE: 1.2181}
-    result = await hass.config_entries.options.async_init(mock_entry.entry_id)
+    assert mock_entry.options == {
+        CONF_COST_MODE: COST_MODE_FIXED,
+        CONF_PRICE: 1.2181,
+        CONF_ALERTS: alerts,
+    }
+    result = await _options(hass, mock_entry, "cost")
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {CONF_COST_MODE: COST_MODE_INVOICES}
     )
-    assert mock_entry.options == {CONF_COST_MODE: COST_MODE_INVOICES}
+    assert mock_entry.options == {CONF_COST_MODE: COST_MODE_INVOICES, CONF_ALERTS: alerts}
+
+
+@pytest.mark.parametrize("alert", ["leak", "high_flow"])
+async def test_options_run_alerts(
+    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry, alert: str
+) -> None:
+    """Hours and flow can be changed; the cost is kept."""
+    hass.config_entries.async_update_entry(mock_entry, options={CONF_COST_MODE: COST_MODE_INVOICES})
+    result = await _options(hass, mock_entry, alert)
+    assert result["step_id"] == alert
+    chosen = {CONF_ENABLED: True, CONF_HOURS: 36, CONF_MIN_FLOW: 5}
+    await hass.config_entries.options.async_configure(result["flow_id"], chosen)
+    assert mock_entry.options == {CONF_COST_MODE: COST_MODE_INVOICES, CONF_ALERTS: {alert: chosen}}
+
+
+@pytest.mark.parametrize("alert", ["day", "week", "month"])
+async def test_options_period_alerts(
+    hass: HomeAssistant, mock_client: MagicMock, mock_entry: MockConfigEntry, alert: str
+) -> None:
+    """An enabled alert needs a limit; an empty field is not the default one."""
+    result = await _options(hass, mock_entry, alert)
+    assert result["step_id"] == alert
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_ENABLED: True, CONF_PERIODS: 4}
+    )
+    assert result["errors"] == {"base": "limit_required"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_ENABLED: True, CONF_MAX_LITERS: 900, CONF_PERIODS: 4}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    settings = alert_settings(mock_entry.options)
+    assert settings[alert] == {
+        CONF_ENABLED: True,
+        CONF_MAX_PERCENT: None,
+        CONF_MIN_EXTRA: None,
+        CONF_MAX_LITERS: 900,
+        CONF_PERIODS: 4,
+    }
+    assert settings["leak"] == ALERTS["leak"]

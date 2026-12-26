@@ -1,0 +1,64 @@
+blueprint:
+  name: AguasGo - Avisos de fuga y consumo de agua
+  description: >-
+    Ejecuta una acción (por ejemplo, enviar una notificación al móvil) cuando se
+    activa alguno de los avisos de la integración AguasGo: posible fuga, caudal alto
+    continuado o consumo alto en 24 horas, 7 días o 30 días. Los límites de cada
+    aviso se ajustan en la integración (Configurar).
+  domain: automation
+  author: carlos-48
+  source_url: https://github.com/carlos-48/ha-aguasgo/blob/main/blueprints/automation/aguasgo/avisos_agua.yaml
+  homeassistant:
+    min_version: 2026.10.0
+  input:
+    sensors:
+      name: Avisos
+      description: Sensores de AguasGo que quieres vigilar.
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - integration: aguasgo
+              domain: binary_sensor
+    actions:
+      name: Acción
+      description: >-
+        Puedes usar las variables title y message, con el texto del aviso ya
+        preparado. Por defecto crea una notificación en Home Assistant.
+      default:
+        - action: persistent_notification.create
+          data:
+            title: "{{ title }}"
+            message: "{{ message }}"
+      selector:
+        action: {}
+
+mode: queued
+max: 10
+
+triggers:
+  - trigger: state
+    entity_id: !input sensors
+    to: "on"
+    not_from:
+      - unknown
+      - unavailable
+
+variables:
+  title: "Agua: {{ trigger.to_state.name }}"
+  message: >-
+    {% set alert = trigger.to_state.attributes %}
+    {% if alert.min_flow is defined and alert.min_flow is not none %}
+    El agua no ha dejado de correr durante {{ alert.hours }} horas, desde el
+    {{ as_timestamp(alert.since) | timestamp_custom('%d/%m a las %H:%M') }}, con
+    {{ alert.min_flow | round(0) }} L/h como mínimo.
+    {% elif alert.consumption is defined and alert.consumption is not none %}
+    Se han gastado {{ alert.consumption }} L{% if alert.usual is not none %};
+    lo habitual son {{ alert.usual }} L{% endif %}.
+    {% elif alert.message is defined and alert.message is not none %}
+    {{ alert.message }}
+    {% else %}
+    Revisa el consumo de agua.
+    {% endif %}
+
+actions: !input actions

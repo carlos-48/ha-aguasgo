@@ -86,14 +86,132 @@
       },
       "last_reading": {
         "name": "Última lectura publicada"
+      },
+      "usage_day": {
+        "name": "Últimas 24 horas respecto a lo habitual",
+        "state_attributes": {
+          "consumption": {
+            "name": "Consumo (L)"
+          },
+          "usual": {
+            "name": "Consumo habitual (L)"
+          },
+          "until": {
+            "name": "Hasta"
+          }
+        }
+      },
+      "usage_week": {
+        "name": "Últimos 7 días respecto a lo habitual",
+        "state_attributes": {
+          "consumption": {
+            "name": "Consumo (L)"
+          },
+          "usual": {
+            "name": "Consumo habitual (L)"
+          },
+          "until": {
+            "name": "Hasta"
+          }
+        }
+      },
+      "usage_month": {
+        "name": "Últimos 30 días respecto a lo habitual",
+        "state_attributes": {
+          "consumption": {
+            "name": "Consumo (L)"
+          },
+          "usual": {
+            "name": "Consumo habitual (L)"
+          },
+          "until": {
+            "name": "Hasta"
+          }
+        }
       }
     },
     "binary_sensor": {
       "night_consumption": {
-        "name": "Consumo nocturno continuo",
+        "name": "Aviso de consumo nocturno de la compañía",
         "state_attributes": {
           "message": {
             "name": "Mensaje"
+          }
+        }
+      },
+      "leak": {
+        "name": "Posible fuga",
+        "state_attributes": {
+          "since": {
+            "name": "Desde"
+          },
+          "until": {
+            "name": "Hasta"
+          },
+          "hours": {
+            "name": "Horas"
+          },
+          "min_flow": {
+            "name": "Consumo mínimo por hora (L)"
+          }
+        }
+      },
+      "high_flow": {
+        "name": "Caudal alto continuado",
+        "state_attributes": {
+          "since": {
+            "name": "Desde"
+          },
+          "until": {
+            "name": "Hasta"
+          },
+          "hours": {
+            "name": "Horas"
+          },
+          "min_flow": {
+            "name": "Consumo mínimo por hora (L)"
+          }
+        }
+      },
+      "day": {
+        "name": "Consumo alto en 24 horas",
+        "state_attributes": {
+          "consumption": {
+            "name": "Consumo (L)"
+          },
+          "usual": {
+            "name": "Consumo habitual (L)"
+          },
+          "until": {
+            "name": "Hasta"
+          }
+        }
+      },
+      "week": {
+        "name": "Consumo alto en 7 días",
+        "state_attributes": {
+          "consumption": {
+            "name": "Consumo (L)"
+          },
+          "usual": {
+            "name": "Consumo habitual (L)"
+          },
+          "until": {
+            "name": "Hasta"
+          }
+        }
+      },
+      "month": {
+        "name": "Consumo alto en 30 días",
+        "state_attributes": {
+          "consumption": {
+            "name": "Consumo (L)"
+          },
+          "usual": {
+            "name": "Consumo habitual (L)"
+          },
+          "until": {
+            "name": "Hasta"
           }
         }
       }
@@ -113,6 +231,18 @@
   "options": {
     "step": {
       "init": {
+        "title": "Configurar AguasGo",
+        "description": "Elige qué quieres configurar. Cada aviso es un sensor binario que puedes activar, desactivar y ajustar.",
+        "menu_options": {
+          "cost": "Coste del agua",
+          "leak": "Posible fuga",
+          "high_flow": "Caudal alto continuado",
+          "day": "Consumo alto en 24 horas",
+          "week": "Consumo alto en 7 días",
+          "month": "Consumo alto en 30 días"
+        }
+      },
+      "cost": {
         "title": "Coste del agua",
         "description": "Elige cómo calcular el coste para el panel de Energía. Home Assistant no permite poner un precio a esta estadística, así que la integración crea una estadística de coste aparte («Coste del agua …») que debes elegir como coste en la fuente de agua del panel.",
         "data": {
@@ -123,10 +253,91 @@
           "cost_mode": "Con facturas, el importe de cada factura (cuotas fijas e impuestos incluidos) se reparte entre las horas de su periodo de facturación (mensual, bimestral o trimestral, según tu compañía) según lo consumido; lo aún no facturado se estima y se corrige al llegar la factura.",
           "price": "Obligatorio con precio fijo. Con facturas, se usa para estimar lo aún no facturado (vacío: precio medio de la factura más cercana)."
         }
+      },
+      "leak": {
+        "title": "Posible fuga",
+        "description": "Avisa cuando el agua no deja de correr: varias horas seguidas con consumo, a cualquier hora del día. Una casa normal tiene horas a cero todos los días.",
+        "data": {
+          "enabled": "Aviso activado",
+          "hours": "Horas seguidas",
+          "min_flow": "Consumo mínimo por hora"
+        },
+        "data_description": {
+          "enabled": "Si lo desactivas, su sensor desaparece.",
+          "min_flow": "Una hora por debajo de esta cantidad interrumpe la cuenta."
+        }
+      },
+      "high_flow": {
+        "title": "Caudal alto continuado",
+        "description": "Avisa cuando se gasta mucha agua durante varias horas seguidas, por ejemplo por un grifo abierto, una tubería rota o una cisterna que no cierra.",
+        "data": {
+          "enabled": "Aviso activado",
+          "hours": "Horas seguidas",
+          "min_flow": "Consumo mínimo por hora"
+        },
+        "data_description": {
+          "enabled": "Si lo desactivas, su sensor desaparece.",
+          "min_flow": "Una hora por debajo de esta cantidad interrumpe la cuenta."
+        }
+      },
+      "day": {
+        "title": "Consumo alto en 24 horas",
+        "description": "Compara las últimas 24 horas publicadas con los días anteriores.",
+        "data": {
+          "enabled": "Aviso activado",
+          "max_percent": "Avisar si supera lo habitual en",
+          "min_extra": "Litros de más, como mínimo",
+          "max_liters": "Avisar siempre a partir de",
+          "periods": "Días anteriores con los que comparar"
+        },
+        "data_description": {
+          "enabled": "Si lo desactivas, su sensor desaparece.",
+          "max_percent": "Lo habitual es la mediana de los periodos anteriores. Vacío: no se usa el porcentaje.",
+          "min_extra": "Solo para el porcentaje: evita avisos por diferencias de pocos litros.",
+          "max_liters": "Límite fijo en litros, sin comparar. Vacío: no se usa.",
+          "periods": "Con más, la referencia es más estable; con menos, se adapta antes a tus cambios. Hace falta tener datos de al menos la mitad."
+        }
+      },
+      "week": {
+        "title": "Consumo alto en 7 días",
+        "description": "Compara los últimos 7 días completos con las semanas anteriores.",
+        "data": {
+          "enabled": "Aviso activado",
+          "max_percent": "Avisar si supera lo habitual en",
+          "min_extra": "Litros de más, como mínimo",
+          "max_liters": "Avisar siempre a partir de",
+          "periods": "Semanas anteriores con las que comparar"
+        },
+        "data_description": {
+          "enabled": "Si lo desactivas, su sensor desaparece.",
+          "max_percent": "Lo habitual es la mediana de los periodos anteriores. Vacío: no se usa el porcentaje.",
+          "min_extra": "Solo para el porcentaje: evita avisos por diferencias de pocos litros.",
+          "max_liters": "Límite fijo en litros, sin comparar. Vacío: no se usa.",
+          "periods": "Con más, la referencia es más estable; con menos, se adapta antes a tus cambios. Hace falta tener datos de al menos la mitad."
+        }
+      },
+      "month": {
+        "title": "Consumo alto en 30 días",
+        "description": "Compara los últimos 30 días completos con los periodos de 30 días anteriores.",
+        "data": {
+          "enabled": "Aviso activado",
+          "max_percent": "Avisar si supera lo habitual en",
+          "min_extra": "Litros de más, como mínimo",
+          "max_liters": "Avisar siempre a partir de",
+          "periods": "Periodos de 30 días con los que comparar"
+        },
+        "data_description": {
+          "enabled": "Si lo desactivas, su sensor desaparece.",
+          "max_percent": "Lo habitual es la mediana de los periodos anteriores. Vacío: no se usa el porcentaje.",
+          "min_extra": "Solo para el porcentaje: evita avisos por diferencias de pocos litros.",
+          "max_liters": "Límite fijo en litros, sin comparar. Vacío: no se usa.",
+          "periods": "Con más, la referencia es más estable; con menos, se adapta antes a tus cambios. Hace falta tener datos de al menos la mitad."
+        }
       }
     },
     "error": {
-      "price_required": "Indica un precio mayor que cero."
+      "price_required": "Indica un precio mayor que cero.",
+      "limit_required": "Indica un porcentaje, un límite en litros o ambos."
     }
   },
   "selector": {

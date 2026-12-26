@@ -3,6 +3,22 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.11] - 2026-12-26
+
+### Added
+
+- Alerts of possible leaks at any time of the day, continuous high flow, and
+  high consumption in 24 hours, 7 days or 30 days compared to the usual in your
+  home. Each one can be disabled, and its limits (percentage, litres, hours and
+  reference periods) can be changed in Configure.
+- Sensors with the difference from the usual consumption (%).
+- Blueprint to receive the alerts on your phone.
+
+### Changed
+
+- The sensor with the company's own warning is now called "Company night
+  consumption warning". Existing entity IDs do not change.
+
 ## [2026.12.10] - 2026-12-23
 
 ### Fixed

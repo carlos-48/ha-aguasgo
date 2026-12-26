@@ -64,6 +64,7 @@ from .statistics import (
     statistic_id,
     statistic_metadata,
 )
+from .usage import Usage, alert_settings, analyze, needed_days
 from .web import MeterAnchor
 
 if TYPE_CHECKING:
@@ -137,9 +138,14 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         self._anchor_sum: float | None = None
         """Statistic sum at the end of the anchor hour (litres), once imported."""
         self._tariffs: dict[str, tuple[Tariff, datetime]] = {}
+        self._last_import: tuple[datetime, float] | None = None
+        """Start and sum of the newest hour sent to the recorder."""
         self.total_liters: float | None = None
         """Imported consumption (statistic sum, litres), once known."""
         self.invoice_matches: dict[str, InvoiceMatch] = {}
+        self.alerts = alert_settings(config_entry.options)
+        self.usage: Usage | None = None
+        """Possible leaks and unusual consumption, once there is history."""
 
     async def _async_update_data(self) -> AguasGoData:
         """Fetch the latest hours and import them."""
@@ -169,11 +175,25 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             today - timedelta(days=RECENT_DAYS - 1), today
         )
         await self._async_sync_statistics(recent.readings)
+        await self._async_analyze()
         return ContractData(
             contract=contract,
             latest=recent.readings[-1] if recent.readings else None,
             alarms=recent.alarms,
         )
+
+    async def _async_analyze(self) -> None:
+        """Look for leaks and unusual consumption in the imported hours."""
+        stat_id = statistic_id(self.site_id, self.contract_key)
+        last = await async_get_last_statistic(self.hass, stat_id)
+        if last is None:
+            return
+        # Hours imported in this cycle may take a moment to reach the database.
+        if self._last_import is not None and last[0] < self._last_import[0]:
+            await async_wait_imported(self.hass, stat_id, self._last_import)
+            last = await async_get_last_statistic(self.hass, stat_id) or last
+        first = last[0] - timedelta(days=needed_days(self.alerts))
+        self.usage = analyze(await async_get_hourly_values(self.hass, stat_id, first), self.alerts)
 
     @property
     def meter_index(self) -> float | None:
@@ -191,6 +211,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             self.hass, statistic_metadata(self.site_id, key, self.hass.config.language), rows
         )
         if rows:
+            self._last_import = (rows[-1]["start"], float(rows[-1]["sum"] or 0.0))
             _LOGGER.debug("Imported %d hours of water consumption", len(rows))
         if self.meter_anchor is None:
             return
@@ -430,6 +451,8 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
                     build_cost_statistics(hourly_costs(hours, tariff), 0.0),
                 )
                 await self._cost_store.async_set(self.contract_key, tariff.signature)
+        await self._async_analyze()
+        self.async_update_listeners()
         if (
             from_web
             and rows
@@ -491,6 +514,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             await async_wait_imported(self.hass, stat_id, (rows[-1]["start"], self.total_liters))
             if tariff is not None:
                 await self._async_rebuild_cost(tariff, [])
+            await self._async_analyze()
             self.async_update_listeners()
             _LOGGER.info(
                 "Completed the water consumption history: %d missing hours added, "

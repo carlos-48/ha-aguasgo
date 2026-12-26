@@ -4,16 +4,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
+    SensorStateClass,
 )
-from homeassistant.const import EntityCategory, UnitOfVolume
+from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfVolume
 
-from .entity import AguasGoEntity
+from .const import PERIOD_DAYS
+from .entity import AguasGoEntity, usage_attributes
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -65,6 +67,17 @@ SENSORS: tuple[AguasGoSensorEntityDescription, ...] = (
     ),
 )
 
+USAGE_SENSORS = {
+    period: SensorEntityDescription(
+        key=f"usage_{period}",
+        translation_key=f"usage_{period}",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+    )
+    for period in PERIOD_DAYS
+}
+
 
 async def async_setup_entry(
     hass: HomeAssistant,  # noqa: ARG001
@@ -77,6 +90,11 @@ async def async_setup_entry(
         AguasGoSensor(coordinator, reference, description)
         for reference in coordinator.data.contracts
         for description in SENSORS
+    )
+    async_add_entities(
+        AguasGoUsageSensor(coordinator, reference, description, period)
+        for reference in coordinator.data.contracts
+        for period, description in USAGE_SENSORS.items()
     )
 
 
@@ -92,3 +110,31 @@ class AguasGoSensor(AguasGoEntity, SensorEntity):
         if data is None:
             return None
         return self.entity_description.value_fn(self.coordinator, data)
+
+
+class AguasGoUsageSensor(AguasGoEntity, SensorEntity):
+    """How much a period differs from the usual consumption."""
+
+    def __init__(
+        self,
+        coordinator: AguasGoCoordinator,
+        reference: str,
+        description: SensorEntityDescription,
+        period: str,
+    ) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator, reference, description)
+        self._period = period
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the difference (%)."""
+        usage = self.coordinator.usage
+        comparison = usage.comparisons[self._period] if usage else None
+        percent = comparison.percent if comparison else None
+        return None if percent is None else round(percent, 1)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the figures compared."""
+        return usage_attributes(self.coordinator.usage, self._period)

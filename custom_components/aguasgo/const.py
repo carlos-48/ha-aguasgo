@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Final
+from typing import Any, Final
 
 DOMAIN: Final = "aguasgo"
 
@@ -52,6 +52,48 @@ APP_SITE_COMPANY: Final[dict[str, str]] = {
 }
 """Company website of each app site code (every website states its own code)."""
 COMPANY_APP_SITE: Final = {company: code for code, company in APP_SITE_COMPANY.items()}
+
+CONF_ALERTS: Final = "alerts"
+CONF_ENABLED: Final = "enabled"
+CONF_HOURS: Final = "hours"
+CONF_MIN_FLOW: Final = "min_flow"
+CONF_MAX_PERCENT: Final = "max_percent"
+CONF_MIN_EXTRA: Final = "min_extra"
+CONF_MAX_LITERS: Final = "max_liters"
+CONF_PERIODS: Final = "periods"
+
+ALERT_LEAK: Final = "leak"
+ALERT_HIGH_FLOW: Final = "high_flow"
+RUN_ALERTS: Final = (ALERT_LEAK, ALERT_HIGH_FLOW)
+PERIOD_DAYS: Final = {"day": 1, "week": 7, "month": 30}
+"""Days compared by each alert of unusual consumption."""
+
+ALERTS: Final[dict[str, dict[str, Any]]] = {
+    ALERT_LEAK: {CONF_ENABLED: True, CONF_HOURS: 24, CONF_MIN_FLOW: 1},
+    ALERT_HIGH_FLOW: {CONF_ENABLED: True, CONF_HOURS: 3, CONF_MIN_FLOW: 100},
+    "day": {
+        CONF_ENABLED: True,
+        CONF_MAX_PERCENT: 100,
+        CONF_MIN_EXTRA: 500,
+        CONF_MAX_LITERS: None,
+        CONF_PERIODS: 28,
+    },
+    "week": {
+        CONF_ENABLED: True,
+        CONF_MAX_PERCENT: 50,
+        CONF_MIN_EXTRA: 300,
+        CONF_MAX_LITERS: None,
+        CONF_PERIODS: 8,
+    },
+    "month": {
+        CONF_ENABLED: True,
+        CONF_MAX_PERCENT: 40,
+        CONF_MIN_EXTRA: 1000,
+        CONF_MAX_LITERS: None,
+        CONF_PERIODS: 12,
+    },
+}
+"""Default settings, chosen by replaying four years of hours of a real home."""
 
 DATA_REFRESH_INTERVAL: Final = timedelta(hours=2)
 """How often consumption is fetched (each refresh logs in: tokens last 20 minutes)."""

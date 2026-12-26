@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -12,6 +12,19 @@ from .coordinator import AguasGoCoordinator, ContractData
 
 if TYPE_CHECKING:
     from homeassistant.helpers.entity import EntityDescription
+
+    from .usage import Usage
+
+
+def usage_attributes(usage: Usage | None, period: str) -> dict[str, Any]:
+    """Return the litres of a period, the usual ones and when the period ends."""
+    comparison = usage.comparisons[period] if usage else None
+    usual = comparison.usual if comparison else None
+    return {
+        "consumption": round(comparison.consumption) if comparison else None,
+        "usual": round(usual) if usual is not None else None,
+        "until": comparison.end if comparison else None,
+    }
 
 
 class AguasGoEntity(CoordinatorEntity[AguasGoCoordinator]):

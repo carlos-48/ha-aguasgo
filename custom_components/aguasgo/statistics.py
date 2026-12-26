@@ -103,14 +103,14 @@ async def async_wait_imported(
 
 
 async def async_get_hourly_values(
-    hass: HomeAssistant, stat_id: str
+    hass: HomeAssistant, stat_id: str, start: datetime | None = None
 ) -> list[tuple[datetime, float]]:
-    """Return every imported hour of a statistic as ``(start, state)``, oldest first."""
+    """Return the imported hours of a statistic as ``(start, state)``, oldest first."""
     result = await get_instance(hass).async_add_executor_job(
         partial(
             statistics_during_period,
             hass,
-            datetime.combine(_EARLIEST, datetime.min.time(), dt_util.UTC),
+            start or datetime.combine(_EARLIEST, datetime.min.time(), dt_util.UTC),
             None,
             {stat_id},
             "hour",

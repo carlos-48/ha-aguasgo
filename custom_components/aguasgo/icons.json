@@ -6,11 +6,50 @@
       },
       "last_reading": {
         "default": "mdi:clock-check-outline"
+      },
+      "usage_day": {
+        "default": "mdi:water-percent"
+      },
+      "usage_week": {
+        "default": "mdi:water-percent"
+      },
+      "usage_month": {
+        "default": "mdi:water-percent"
       }
     },
     "binary_sensor": {
       "night_consumption": {
         "default": "mdi:water-check",
+        "state": {
+          "on": "mdi:water-alert"
+        }
+      },
+      "leak": {
+        "default": "mdi:pipe-leak",
+        "state": {
+          "on": "mdi:water-alert"
+        }
+      },
+      "high_flow": {
+        "default": "mdi:water-pump",
+        "state": {
+          "on": "mdi:water-alert"
+        }
+      },
+      "day": {
+        "default": "mdi:calendar-today",
+        "state": {
+          "on": "mdi:water-alert"
+        }
+      },
+      "week": {
+        "default": "mdi:calendar-week",
+        "state": {
+          "on": "mdi:water-alert"
+        }
+      },
+      "month": {
+        "default": "mdi:calendar-month",
         "state": {
           "on": "mdi:water-alert"
         }

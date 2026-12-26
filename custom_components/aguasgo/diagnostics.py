@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -41,6 +42,8 @@ async def async_get_config_entry_diagnostics(
         "meter_known": coordinator.meter_index is not None,
         "refreshed_at": data.refreshed_at.isoformat() if data.refreshed_at else None,
         "cost_mode": coordinator.cost_mode,
+        "alerts": coordinator.alerts,
+        "usage": asdict(coordinator.usage) if coordinator.usage else None,
         "invoices": [
             {
                 "periods": len(match.periods),

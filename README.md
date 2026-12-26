@@ -60,8 +60,11 @@ water meter, Spain.*
 - **Lectura del contador** (m³) y **hora de la última lectura publicada**.
 - **Coste del agua** opcional para el panel de Energía: precio fijo por m³ o
   importe real de tus facturas, con todo el histórico.
-- **Consumo nocturno continuo**: sensor binario que se activa cuando la
-  compañía avisa de consumo continuo por la noche (posible fuga).
+- **[Avisos configurables](#avisos-de-fuga-y-consumo-alto)** de posible fuga,
+  caudal alto continuado y consumo alto en 24 horas, 7 días o 30 días, comparado
+  con lo habitual **en tu casa**.
+- **Aviso de consumo nocturno de la compañía**: sensor binario con el aviso que
+  publica Global Omnium. Es independiente de los anteriores.
 - **Un solo código por e-mail, al instalarla**: después usa la misma conexión que
   la **app oficial**, que se renueva sola. Reautenticación y cambios desde la
   interfaz, sin borrar la integración. Diagnósticos sin datos personales.
@@ -151,8 +154,8 @@ Notas:
 ## Coste del agua
 
 Por defecto la integración no calcula costes. Para activarlo ve a **Ajustes →
-Dispositivos y servicios → AguasGo → Configurar** y elige el **cálculo del
-coste**. La integración crea una estadística **Coste del agua &lt;contrato&gt;**
+Dispositivos y servicios → AguasGo → Configurar → Coste del agua** y elige el
+**cálculo del coste**. La integración crea una estadística **Coste del agua &lt;contrato&gt;**
 (en euros, hora a hora y con todo el histórico) que se elige como coste de la
 fuente de agua en el panel de Energía (paso 4 de arriba). Al cambiar la opción
 se recalcula todo el histórico automáticamente.
@@ -219,6 +222,42 @@ se recalcula todo el histórico automáticamente.
 - Al pasar a *Sin coste*, la estadística de coste deja de actualizarse pero no
   se borra; quítala del panel de Energía y, si quieres, bórrala en
   **Herramientas para desarrolladores → Estadísticas**.
+
+## Avisos de fuga y consumo alto
+
+La integración analiza el consumo por horas y crea un sensor binario por aviso.
+Todos vienen activados y se pueden **desactivar o ajustar** en **Ajustes →
+Dispositivos y servicios → AguasGo → Configurar**:
+
+| Aviso | Se activa cuando… (valores de fábrica) | Qué puedes cambiar |
+| --- | --- | --- |
+| **Posible fuga** | hay 24 horas seguidas con consumo, de día o de noche | horas seguidas y litros por hora mínimos |
+| **Caudal alto continuado** | se gastan 100 L/h o más durante 3 horas seguidas | horas seguidas y litros por hora mínimos |
+| **Consumo alto en 24 horas** | supera en un 100 % (y 500 L) lo habitual de 28 días | porcentaje, litros y días de referencia |
+| **Consumo alto en 7 días** | supera en un 50 % (y 300 L) lo habitual de 8 semanas | porcentaje, litros y semanas de referencia |
+| **Consumo alto en 30 días** | supera en un 40 % (y 1.000 L) lo habitual de 12 periodos | porcentaje, litros y periodos de referencia |
+
+- **Lo habitual** es la mediana de los periodos anteriores de la misma duración,
+  así que unas vacaciones o una fuga pasada apenas la alteran. También puedes
+  poner un **límite fijo en litros**, con o sin porcentaje.
+- Tres sensores muestran en todo momento **cuánto te desvías de lo habitual (%)**
+  en las últimas 24 horas, 7 días y 30 días.
+- Si en tu casa siempre hay algún consumo (riego por goteo, varias viviendas…),
+  sube los litros por hora mínimos de **Posible fuga**.
+- A veces la compañía pierde lecturas y reparte el consumo en muchas horas
+  idénticas. Esas horas no cuentan para detectar fugas.
+- Los avisos de fuga y de caudal siguen activos hasta 24 horas después del
+  episodio, porque la compañía publica las horas por lotes.
+
+**Importante:** los datos llegan con horas de retraso. Estos avisos sirven para
+descubrir fugas y excesos, **no para evitar una inundación**. Una cisterna que
+pierde a ratos deja horas a cero y solo se notará en los avisos de consumo alto.
+
+### Recibir el aviso en el móvil
+
+Importa este blueprint, elige los avisos y la acción:
+
+[![Importar blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fcarlos-48%2Fha-aguasgo%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Faguasgo%2Favisos_agua.yaml)
 
 ## Cómo funciona y limitaciones
 

@@ -49,14 +49,25 @@ from aguasgo import (
 )
 
 from .const import (
+    ALERT_HIGH_FLOW,
+    ALERT_LEAK,
+    ALERTS,
     APP_SITE_COMPANY,
+    CONF_ALERTS,
     CONF_APP_SITE,
     CONF_CODE,
     CONF_CONTRACT,
     CONF_CONTRACT_KEY,
     CONF_COST_MODE,
     CONF_DEVICE_ID,
+    CONF_ENABLED,
+    CONF_HOURS,
+    CONF_MAX_LITERS,
+    CONF_MAX_PERCENT,
     CONF_METER_ANCHOR,
+    CONF_MIN_EXTRA,
+    CONF_MIN_FLOW,
+    CONF_PERIODS,
     CONF_PRICE,
     CONF_SITE,
     CONF_SKIP_WEB,
@@ -66,6 +77,7 @@ from .const import (
     COST_MODE_NONE,
     COST_MODES,
     DOMAIN,
+    PERIOD_DAYS,
     WEB_ACTION_RETRY,
     WEB_ACTION_SKIP,
 )
@@ -75,6 +87,7 @@ from .helpers import (
     async_create_web_client,
     build_unique_id,
 )
+from .usage import alert_settings
 from .web import ContractNotMatchedError, WebStore, async_collect
 
 if TYPE_CHECKING:
@@ -121,6 +134,44 @@ OPTIONS_SCHEMA = probatio.Schema(
         ),
     }
 )
+
+
+def _number(low: float, high: float, unit: str | None = None) -> NumberSelector:
+    config = NumberSelectorConfig(min=low, max=high, step=1, mode=NumberSelectorMode.BOX)
+    if unit:
+        config["unit_of_measurement"] = unit
+    return NumberSelector(config)
+
+
+def _run_schema(min_hours: int) -> probatio.Schema:
+    return probatio.Schema(
+        {
+            probatio.Required(CONF_ENABLED): BooleanSelector(),
+            probatio.Required(CONF_HOURS): _number(min_hours, 168, "h"),
+            probatio.Required(CONF_MIN_FLOW): _number(1, 10000, "L/h"),
+        }
+    )
+
+
+def _period_schema(max_periods: int) -> probatio.Schema:
+    return probatio.Schema(
+        {
+            probatio.Required(CONF_ENABLED): BooleanSelector(),
+            probatio.Optional(CONF_MAX_PERCENT): _number(1, 10000, "%"),
+            probatio.Optional(CONF_MIN_EXTRA): _number(0, 1000000, "L"),
+            probatio.Optional(CONF_MAX_LITERS): _number(1, 10000000, "L"),
+            probatio.Required(CONF_PERIODS): _number(1, max_periods),
+        }
+    )
+
+
+ALERT_SCHEMAS = {
+    ALERT_LEAK: _run_schema(12),
+    ALERT_HIGH_FLOW: _run_schema(1),
+    "day": _period_schema(90),
+    "week": _period_schema(52),
+    "month": _period_schema(24),
+}
 
 _ERROR_KEYS: tuple[tuple[type[AguasGoError], str], ...] = (
     (AguasGoInvalidCredentialsError, "invalid_auth"),
@@ -380,9 +431,16 @@ class AguasGoConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class AguasGoOptionsFlow(OptionsFlowWithReload):
-    """Choose how the water cost is calculated."""
+    """Choose how the water cost is calculated and which alerts to use."""
 
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+    async def async_step_init(
+        self,
+        user_input: dict[str, Any] | None = None,  # noqa: ARG002
+    ) -> ConfigFlowResult:
+        """Choose what to configure."""
+        return self.async_show_menu(step_id="init", menu_options=["cost", *ALERTS])
+
+    async def async_step_cost(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Show the cost options."""
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -391,14 +449,63 @@ class AguasGoOptionsFlow(OptionsFlowWithReload):
             if mode == COST_MODE_FIXED and not price:
                 errors[CONF_PRICE] = "price_required"
             else:
-                options: dict[str, Any] = {CONF_COST_MODE: mode}
+                options = {**self.config_entry.options, CONF_COST_MODE: mode}
+                options.pop(CONF_PRICE, None)
                 if price:
                     options[CONF_PRICE] = float(price)
                 return self.async_create_entry(data=options)
         return self.async_show_form(
-            step_id="init",
+            step_id="cost",
             data_schema=self.add_suggested_values_to_schema(
                 OPTIONS_SCHEMA, user_input or dict(self.config_entry.options)
+            ),
+            errors=errors,
+        )
+
+    async def async_step_leak(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Configure the alert of possible leaks."""
+        return self._async_alert(ALERT_LEAK, user_input)
+
+    async def async_step_high_flow(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Configure the alert of high flow for hours."""
+        return self._async_alert(ALERT_HIGH_FLOW, user_input)
+
+    async def async_step_day(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Configure the alert of the last 24 hours."""
+        return self._async_alert("day", user_input)
+
+    async def async_step_week(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Configure the alert of the last 7 days."""
+        return self._async_alert("week", user_input)
+
+    async def async_step_month(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Configure the alert of the last 30 days."""
+        return self._async_alert("month", user_input)
+
+    def _async_alert(self, alert: str, user_input: dict[str, Any] | None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        settings = alert_settings(self.config_entry.options)[alert]
+        if user_input is not None:
+            # An empty field means no limit, not the default one.
+            settings = {key: user_input.get(key) for key in ALERTS[alert]}
+            if (
+                settings[CONF_ENABLED]
+                and alert in PERIOD_DAYS
+                and settings[CONF_MAX_PERCENT] is None
+                and settings[CONF_MAX_LITERS] is None
+            ):
+                errors["base"] = "limit_required"
+            else:
+                options = dict(self.config_entry.options)
+                options[CONF_ALERTS] = {**options.get(CONF_ALERTS, {}), alert: settings}
+                return self.async_create_entry(data=options)
+        return self.async_show_form(
+            step_id=alert,
+            data_schema=self.add_suggested_values_to_schema(
+                ALERT_SCHEMAS[alert],
+                {key: value for key, value in settings.items() if value is not None},
             ),
             errors=errors,
         )

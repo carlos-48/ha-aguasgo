@@ -164,7 +164,7 @@ async def test_setup_entities_and_history(
     assert last is not None
     assert datetime.fromisoformat(last.state) == published.replace(minute=0) + timedelta(hours=1)
     alarm = hass.states.get(
-        "binary_sensor.emivasa_valencia_12345678_001_continuous_night_consumption"
+        "binary_sensor.emivasa_valencia_12345678_001_company_night_consumption_warning"
     )
     assert alarm is not None
     assert alarm.state == STATE_OFF
@@ -289,11 +289,11 @@ async def test_selected_contract_and_alarm(
     await _setup(hass, mock_entry)
     # Only the contract selected in the account (the first one) is used.
     assert (
-        hass.states.get("binary_sensor.emivasa_valencia_99_001_continuous_night_consumption")
+        hass.states.get("binary_sensor.emivasa_valencia_99_001_company_night_consumption_warning")
         is None
     )
     alarm = hass.states.get(
-        "binary_sensor.emivasa_valencia_12345678_001_continuous_night_consumption"
+        "binary_sensor.emivasa_valencia_12345678_001_company_night_consumption_warning"
     )
     assert alarm is not None
     assert alarm.state == STATE_ON
