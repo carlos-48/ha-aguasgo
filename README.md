@@ -2,7 +2,7 @@
 
 # AguasGo (Global Omnium) para Home Assistant
 
-[![Marketplace](https://img.shields.io/badge/Marketplace-repositorio%20personalizado-41BDF5)](https://my.home-assistant.io/redirect/hacs_repository/?owner=carlos-48&repository=ha-aguasgo&category=integration)
+[![Marketplace](https://img.shields.io/badge/Marketplace-disponible-41BDF5)](https://my.home-assistant.io/redirect/hacs_repository/?owner=carlos-48&repository=ha-aguasgo&category=integration)
 [![Validate](https://github.com/carlos-48/ha-aguasgo/actions/workflows/validate.yml/badge.svg)](https://github.com/carlos-48/ha-aguasgo/actions/workflows/validate.yml)
 [![CI](https://github.com/carlos-48/ha-aguasgo/actions/workflows/ci.yml/badge.svg)](https://github.com/carlos-48/ha-aguasgo/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
@@ -76,15 +76,22 @@ water meter, Spain.*
 
 ### Marketplace (Home Assistant 2026.11 o posterior, recomendado)
 
-1. Pulsa el botón de arriba, o ve a **Ajustes → Marketplace → Añadir desde
-   enlace** y escribe `carlos-48/ha-aguasgo` (tipo **Integración**).
+1. Ve a **Ajustes → Marketplace** y busca **AguasGo**, o pulsa el botón de arriba.
 2. Instala **AguasGo (Global Omnium)**. Se abre directamente su configuración.
 
 ### HACS (Home Assistant 2026.10)
 
-1. HACS → menú ⋮ → **Repositorios personalizados** → añade
-   `https://github.com/carlos-48/ha-aguasgo` con categoría **Integración**.
+1. Abre **HACS** y busca **AguasGo**, o pulsa el botón de arriba.
 2. Instala **AguasGo (Global Omnium)** y reinicia Home Assistant.
+
+### Si no aparece en el buscador
+
+Añade el repositorio a mano:
+
+- **Marketplace**: **Añadir desde enlace** y escribe `carlos-48/ha-aguasgo` (tipo
+  **Integración**).
+- **HACS**: menú ⋮ → **Repositorios personalizados** y añade
+  `https://github.com/carlos-48/ha-aguasgo` con categoría **Integración**.
 
 ### Manual
 
