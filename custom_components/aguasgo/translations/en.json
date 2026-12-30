@@ -354,5 +354,11 @@
         "skip": "Continue without the virtual office"
       }
     }
+  },
+  "issues": {
+    "no_hourly_readings": {
+      "title": "This meter does not send hourly readings",
+      "description": "The company has no hourly readings for the contract of **{account}**. Most likely the meter is not a smart one yet, or the company does not publish its data yet.\n\nWithout them, AguasGo cannot show the consumption, its cost or the leak alerts. The integration checks once a day and starts on its own if they appear: there is nothing to do.\n\nIf you do see your hourly consumption in the **Global Omnium** app, open an issue from the link."
+    }
   }
 }

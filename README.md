@@ -328,7 +328,8 @@ Notas:
 - El botón **Ejecutar** no sirve para probarla: el texto sale del sensor que la
   activa. Para probarla, ve a **Herramientas** (antes *Herramientas para
   desarrolladores*) **→ Estados**, elige el sensor, pon el estado `on` y pulsa **Establecer estado**. El sensor recupera su
-  valor real en la siguiente consulta (cada 2 horas).
+  valor real en la siguiente consulta, o al momento si recargas la integración
+  (**AguasGo → ⋮ → Recargar**).
 - Los **límites** no están en la automatización, sino en **AguasGo → Configurar**.
 - Si se publica una versión nueva del blueprint, usa **⋮ → Volver a importar
   blueprint**.
@@ -363,7 +364,17 @@ al día); **Reconfigurar** también la ajusta. Sin el código, el sensor aparece
 
 - Lo normal es ver datos con unas horas de retraso; la estadística se completa
   sola.
-- Los datos se consultan cada 2 horas.
+- **Las consultas se adaptan a tu compañía.** Los datos suelen publicarse una vez
+  al día, a una hora parecida. Los primeros días la integración consulta cada 2
+  horas; cuando ya conoce esa hora, pregunta un poco antes y cada 30 minutos, y
+  para hasta el día siguiente en cuanto llegan. Si se retrasan, sigue
+  preguntando, y si la compañía cambia de hora, se ajusta sola.
+- **La última hora publicada suele estar incompleta**, porque los datos salen
+  antes de que termine. Se corrige con los del día siguiente, junto con su coste,
+  y los avisos no la tienen en cuenta.
+- **Si tu contador no envía lecturas por horas**, verás un aviso en
+  **Ajustes → Reparaciones**. La integración lo comprueba una vez al día y empieza
+  sola si aparecen.
 - Si tu cuenta tiene varios contratos, la integración usa el que tengas
   **seleccionado en la app** (la API de la app trabaja con uno a la vez).
 - Varias cuentas: añade la integración una vez por cuenta.

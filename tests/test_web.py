@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -51,7 +51,13 @@ async def test_collect(
     start = datetime(2026, 12, 19, 7, tzinfo=UTC)
     mock_web.get_hourly_consumption.side_effect = None
     mock_web.get_hourly_consumption.return_value = HourlyConsumption(
-        readings=(HourlyReading(start=start, consumption_liters=33.0, meter_reading_m3=405.368),)
+        readings=(
+            HourlyReading(start=start, consumption_liters=33.0, meter_reading_m3=405.368),
+            # The newest hour has not ended: its consumption still grows.
+            HourlyReading(
+                start=start + timedelta(hours=1), consumption_liters=1.0, meter_reading_m3=405.401
+            ),
+        )
     )
     snapshot = await async_collect(mock_web, APP, None)
     assert snapshot.contract.reference == REFERENCE

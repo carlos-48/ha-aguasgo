@@ -354,5 +354,11 @@
         "skip": "Continuar sin la Oficina Virtual"
       }
     }
+  },
+  "issues": {
+    "no_hourly_readings": {
+      "title": "Este contador no envía lecturas por horas",
+      "description": "La compañía no tiene lecturas por horas del contrato de **{account}**. Lo más probable es que el contador todavía no sea de telelectura, o que la compañía aún no publique sus datos.\n\nSin esas lecturas, AguasGo no puede mostrar el consumo, su coste ni los avisos de fuga. La integración lo comprueba una vez al día y empezará sola si aparecen: no tienes que hacer nada.\n\nSi en la app **Global Omnium** sí ves tu consumo por horas, abre una incidencia desde el enlace."
+    }
   }
 }

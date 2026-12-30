@@ -203,7 +203,8 @@ async def async_collect(
         today - timedelta(days=_METER_WINDOW_DAYS - 1), today
     )
     meter: MeterAnchor | None = None
-    for reading in reversed(recent.readings):
+    # Not the newest hour: it is published before it ends, so its consumption grows.
+    for reading in reversed(recent.readings[:-1]):
         if reading.meter_reading_m3 is not None:
             meter = MeterAnchor(
                 start=reading.start,
@@ -255,19 +256,28 @@ class WebStore:
             hass, HISTORY_STORE_VERSION, history_store_key(unique_id)
         )
 
+    async def async_load_state(self, contract_key: str) -> dict[str, Any]:
+        """Return what is remembered about the imported history of a contract."""
+        state = (await self._history.async_load() or {}).get(contract_key)
+        return dict(state) if isinstance(state, dict) else {}
+
+    async def async_update_state(self, contract_key: str, **changes: Any) -> None:  # noqa: ANN401
+        """Remember more about the imported history of a contract."""
+        state = {**(await self.async_load_state(contract_key)), **changes}
+        await self._history.async_save(
+            {**(await self._history.async_load() or {}), contract_key: state}
+        )
+
     async def async_load_fill(self, contract_key: str) -> tuple[int, datetime | None]:
         """Return the checks in a row without new hours, and when the last one was."""
-        state = (await self._history.async_load() or {}).get(contract_key)
-        if not isinstance(state, dict):
+        state = await self.async_load_state(contract_key)
+        if "attempts" not in state:
             return 0, None
         return int(state["attempts"]), dt_util.parse_datetime(state["at"])
 
     async def async_save_fill(self, contract_key: str, attempts: int, at: datetime) -> None:
         """Remember the last time that the missing hours were asked for."""
-        state = {"attempts": attempts, "at": at.isoformat()}
-        await self._history.async_save(
-            {**(await self._history.async_load() or {}), contract_key: state}
-        )
+        await self.async_update_state(contract_key, attempts=attempts, at=at.isoformat())
 
     async def async_save(self, snapshot: WebSnapshot, session: SessionState) -> None:
         """Keep a snapshot and the session that will import the history."""

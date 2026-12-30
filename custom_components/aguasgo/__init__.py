@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, Platform
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
 
 from aguasgo import AguasGoAuthError, AguasGoError
 
@@ -21,7 +22,7 @@ from .const import (
     CONF_SITE,
     DOMAIN,
 )
-from .coordinator import AguasGoConfigEntry, AguasGoCoordinator
+from .coordinator import AguasGoConfigEntry, AguasGoCoordinator, no_readings_issue_id
 from .helpers import CostStore, async_create_client
 from .web import WebStore
 
@@ -82,6 +83,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: AguasGoConfigEntry) -> 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Forget the stored state when the entry is deleted."""
+    ir.async_delete_issue(hass, DOMAIN, no_readings_issue_id(entry))
     if entry.unique_id is not None:
         await WebStore(hass, entry.unique_id).async_remove()
         await CostStore(hass, entry.unique_id).async_remove()

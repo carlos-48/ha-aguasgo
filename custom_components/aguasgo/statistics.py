@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING
@@ -39,6 +40,7 @@ _LOGGER = logging.getLogger(__name__)
 _WINDOW_DAYS = 13  # the client adds one day per window (site limit: 15 days)
 _EARLIEST = date(2010, 1, 1)
 _IMPORT_CHECKS = 240
+_TOLERANCE = 1e-6
 _IMPORT_CHECK_INTERVAL = 0.5
 
 
@@ -96,7 +98,7 @@ async def async_wait_imported(
     """
     for _ in range(_IMPORT_CHECKS):
         current = await async_get_last_statistic(hass, stat_id)
-        if current is not None and current[0] == last[0] and abs(current[1] - last[1]) < 1e-6:  # noqa: PLR2004
+        if current is not None and current[0] == last[0] and abs(current[1] - last[1]) < _TOLERANCE:
             return True
         await asyncio.sleep(_IMPORT_CHECK_INTERVAL)
     return False
@@ -124,6 +126,32 @@ async def async_get_hourly_values(
     ]
 
 
+async def async_get_stored_hours(
+    hass: HomeAssistant, stat_id: str, start: datetime
+) -> list[StoredHour]:
+    """Return the imported hours since ``start`` with their sums, oldest first."""
+    result = await get_instance(hass).async_add_executor_job(
+        partial(
+            statistics_during_period,
+            hass,
+            start,
+            None,
+            {stat_id},
+            "hour",
+            None,
+            {"state", "sum"},
+        )
+    )
+    return [
+        StoredHour(
+            start=dt_util.utc_from_timestamp(row["start"]),
+            value=float(row.get("state") or 0.0),
+            sum=float(row.get("sum") or 0.0),
+        )
+        for row in result.get(stat_id, [])
+    ]
+
+
 async def async_get_sum_at(hass: HomeAssistant, stat_id: str, start: datetime) -> float | None:
     """Return the statistic sum of one hour, if it was imported."""
     result = await get_instance(hass).async_add_executor_job(
@@ -142,6 +170,39 @@ async def async_get_sum_at(hass: HomeAssistant, stat_id: str, start: datetime) -
         if dt_util.utc_from_timestamp(row["start"]) == start:
             return float(row.get("sum") or 0.0)
     return None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StoredHour:
+    """An hour already in the database."""
+
+    start: datetime
+    value: float
+    sum: float
+    """Accumulated value at the end of the hour."""
+
+
+def merge_statistics(
+    stored: Sequence[StoredHour], readings: Iterable[HourlyReading], last_sum: float
+) -> list[StatisticData]:
+    """Return the rows to write so that the stored hours match the new readings.
+
+    ``stored`` holds every imported hour from the first reading on (none if all the
+    readings are newer). Readings win, except impossible ones, and stored hours
+    without a reading stay. Only the rows from the first difference on are returned.
+    """
+    values = {hour.start: hour.value for hour in stored}
+    for reading in readings:
+        if reading.consumption_liters >= 0:
+            values[reading.start] = reading.consumption_liters
+    sums = {hour.start: hour.sum for hour in stored}
+    total = stored[0].sum - stored[0].value if stored else last_sum
+    rows: list[StatisticData] = []
+    for start in sorted(values):
+        total += values[start]
+        if rows or start not in sums or abs(sums[start] - total) > _TOLERANCE:
+            rows.append(StatisticData(start=start, state=values[start], sum=total))
+    return rows
 
 
 def build_statistics(
@@ -222,6 +283,29 @@ async def async_fill_missing_hours(
             if first < reading.start < last and reading.consumption_liters >= 0:
                 result.setdefault(reading.start, reading)
     return [result[start] for start in sorted(result)]
+
+
+async def async_complete_hours(
+    client: AguasGoAppClient, readings: Sequence[HourlyReading], since: date
+) -> tuple[list[HourlyReading], dict[datetime, float]]:
+    """Complete the hours that were imported before they ended.
+
+    Versions up to 2026.12.11 never read the newest hour of a batch again. Only
+    increases count: the website lowers some hours by 1 L to match the meter.
+    Returns the readings and the litres added to each corrected hour.
+    """
+    result = {reading.start: reading for reading in readings}
+    if not result:
+        return [], {}
+    added: dict[datetime, float] = {}
+    last = max(result).astimezone(LOCAL_TZ).date()
+    if since <= last:
+        for reading in (await client.get_hourly_consumption(since, last)).readings:
+            known = result.get(reading.start)
+            if known is not None and reading.consumption_liters > known.consumption_liters:
+                added[reading.start] = reading.consumption_liters - known.consumption_liters
+                result[reading.start] = reading
+    return [result[start] for start in sorted(result)], added
 
 
 def clock_back_days(readings: Sequence[HourlyReading]) -> list[date]:

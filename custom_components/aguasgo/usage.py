@@ -188,7 +188,12 @@ def needed_days(settings: Mapping[str, Mapping[str, Any]]) -> int:
 def analyze(
     hours: Sequence[tuple[datetime, float]], settings: Mapping[str, Mapping[str, Any]]
 ) -> Usage | None:
-    """Look for leaks and unusual consumption in the published hours."""
+    """Look for leaks and unusual consumption in the published hours.
+
+    The newest hour is left out: it is published before it ends, often as zero,
+    and that would hide a leak.
+    """
+    hours = hours[:-1]
     if not hours:
         return None
     end = hours[-1][0] + _HOUR

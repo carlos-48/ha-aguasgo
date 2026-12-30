@@ -124,13 +124,23 @@ def test_limits() -> None:
     assert not high(4999, 100, max_liters=5000, max_percent=None)
 
 
+def test_an_incomplete_hour_does_not_hide_a_leak() -> None:
+    """The newest hour is published before it ends, often as zero."""
+    usage = analyze(_hours([0, *[5, 6] * 12, 0]), alert_settings({}))
+    assert usage is not None
+    leak = usage.runs["leak"]
+    assert leak is not None
+    assert leak.hours == 24
+
+
 def test_analyze_uses_the_settings() -> None:
     """Weeks and months end at the last local midnight."""
     assert analyze([], ALERTS) is None
     settings = alert_settings({CONF_ALERTS: {"day": {CONF_PERIODS: 2}}})
     assert settings["day"] == {**ALERTS["day"], CONF_PERIODS: 2}
     assert needed_days(settings) == 392
-    usage = analyze(_hours([1, 0] * 24 * 10), settings)
+    # The newest hour is not complete: it is never used.
+    usage = analyze(_hours([*[1, 0] * 24 * 10, 0]), settings)
     assert usage is not None
     end = START + timedelta(days=20)
     assert usage.runs == {"leak": None, "high_flow": None}
@@ -178,6 +188,7 @@ async def test_entities(
     freezer.move_to(NOW)
     last = (NOW - timedelta(hours=3)).replace(minute=0)
     leak = {last - index * HOUR: 200.0 + index % 2 for index in range(27)}
+    leak[last] = 0.0  # published before it ends
     _serve(mock_client, leak)
     await _setup(hass, mock_entry)
 
@@ -186,7 +197,7 @@ async def test_entities(
 
     found = state(f"binary_sensor.{PREFIX}_possible_leak")
     assert found.state == "on"
-    assert (found.attributes["hours"], found.attributes["min_flow"]) == (27, 200)
+    assert (found.attributes["hours"], found.attributes["min_flow"]) == (26, 200)
     assert found.attributes["since"] == last - 26 * HOUR
     assert state(f"binary_sensor.{PREFIX}_continuous_high_flow").state == "on"
     day = state(f"binary_sensor.{PREFIX}_high_consumption_in_24_hours")
@@ -199,7 +210,7 @@ async def test_entities(
     assert state(f"binary_sensor.{PREFIX}_high_consumption_in_30_days").state == "off"
     assert state(f"sensor.{PREFIX}_last_30_days_compared_to_usual").state == "unknown"
     diagnostics = await async_get_config_entry_diagnostics(hass, mock_entry)
-    assert diagnostics["usage"]["runs"]["leak"]["hours"] == 27
+    assert diagnostics["usage"]["runs"]["leak"]["hours"] == 26
 
     hass.config_entries.async_update_entry(
         mock_entry,

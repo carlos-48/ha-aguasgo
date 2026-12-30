@@ -3,6 +3,49 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.12] - 2026-12-30
+
+### Español
+
+**Corregido**
+
+- La última hora de cada día se quedaba a medias: la compañía la publica antes de
+  que termine y no se volvía a leer. Ahora se completa con los datos del día
+  siguiente, junto con su coste. Las horas ya guardadas desde que instalaste la
+  integración (hasta 60 días) se reparan solas, una vez, al actualizar.
+- Esa hora incompleta, a menudo con 0 L, podía impedir el aviso de posible fuga.
+  Los avisos ya no la tienen en cuenta.
+- Con un contador sin lecturas por horas, se buscaba el histórico completo cada 2
+  horas (unas 4.000 consultas al día). Ahora se busca 3 veces como máximo, después
+  hay una comprobación diaria y un aviso en Reparaciones lo explica.
+- Una importación del histórico que falla se reintenta cada vez más tarde, no en
+  cada consulta.
+
+**Cambiado**
+
+- Menos consultas: la integración aprende a qué hora publica los datos tu compañía
+  y solo pregunta a esa hora, normalmente 2 o 3 veces al día en vez de 12.
+
+### English
+
+**Fixed**
+
+- The last hour of each day was left half done: the company publishes it before it
+  ends, and it was never read again. It is now completed with the data of the next
+  day, including its cost. The hours stored since you installed the integration
+  (up to 60 days) are repaired once, automatically, after updating.
+- That incomplete hour, often 0 L, could prevent the alert of a possible leak. The
+  alerts no longer use it.
+- With a meter without hourly readings, the whole history was searched every 2
+  hours (about 4,000 requests a day). It is now searched 3 times at most, followed
+  by a daily check, and a notice in Repairs explains it.
+- A history import that fails is retried later each time, not in every check.
+
+**Changed**
+
+- Fewer requests: the integration learns when your company publishes the data and
+  only asks around that time, usually 2 or 3 times a day instead of 12.
+
 ## [2026.12.11] - 2026-12-26
 
 ### Added

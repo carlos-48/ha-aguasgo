@@ -95,11 +95,31 @@ ALERTS: Final[dict[str, dict[str, Any]]] = {
 }
 """Default settings, chosen by replaying four years of hours of a real home."""
 
-DATA_REFRESH_INTERVAL: Final = timedelta(hours=2)
-"""How often consumption is fetched (each refresh logs in: tokens last 20 minutes)."""
+ERROR_RETRY_INTERVAL: Final = timedelta(hours=1)
+"""Time until the next check after an error (see ``schedule`` for the usual ones)."""
+
+NO_READINGS_INTERVAL: Final = timedelta(hours=24)
+"""Time between checks of a contract whose meter does not send hourly readings."""
+SEARCH_DELAYS: Final = (timedelta(days=1), timedelta(days=7))
+"""Time until the whole history is searched again after finding none.
+
+The search takes hundreds of requests, and most of these meters will never have
+hours. If they start, the daily check finds them.
+"""
+MAX_IMPORT_DELAY: Final = timedelta(hours=24)
+"""Longest time between attempts of a history import that keeps failing."""
+
+ISSUE_NO_READINGS: Final = "no_hourly_readings"
+DOCS_URL: Final = "https://github.com/carlos-48/ha-aguasgo"
 
 RECENT_DAYS: Final = 2
-"""Days of hourly data fetched on every refresh (one request per day)."""
+"""Days of hourly data fetched on every refresh (one request per day).
+
+The previous day is always read again: the newest hour is published before it
+ends, and it is only completed with the batch of the next day.
+"""
+REPAIR_MAX_DAYS: Final = 60
+"""Days read again, once, to complete the hours that older versions left half done."""
 
 FILL_INTERVAL: Final = timedelta(hours=6)
 FILL_MAX_ATTEMPTS: Final = 4
@@ -114,7 +134,7 @@ LONG_GAP_DAYS: Final = 7
 BACKFILL_STOP_EMPTY_WINDOWS: Final = 26
 """Consecutive empty 13-day windows (about one year) that end the history backfill."""
 
-TARIFF_REFRESH_INTERVAL: Final = timedelta(hours=24)
+TARIFF_REFRESH_INTERVAL: Final = timedelta(hours=20)
 """How often invoices and billed readings are fetched in invoice cost mode."""
 
 STATISTICS_STORE_VERSION: Final = 1
