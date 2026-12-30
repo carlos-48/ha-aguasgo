@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -79,7 +82,6 @@ from .usage import Usage, alert_settings, analyze, needed_days
 from .web import MeterAnchor
 
 if TYPE_CHECKING:
-    import asyncio
     from collections.abc import Sequence
 
     from homeassistant.components.recorder.models import StatisticData
@@ -160,8 +162,12 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         self._anchor_sum: float | None = None
         """Statistic sum at the end of the anchor hour (litres), once imported."""
         self._tariffs: dict[str, tuple[Tariff, datetime]] = {}
-        self._last_import: tuple[datetime, float] | None = None
-        """Start and sum of the newest hour sent to the recorder."""
+        self._unwritten: dict[datetime, float] = {}
+        """Litres of the hours sent to the recorder that may not be in the database yet.
+
+        The recorder writes nothing until Home Assistant has started, so nothing in
+        the first refresh may wait for it: that would delay the whole startup.
+        """
         self.total_liters: float | None = None
         """Imported consumption (statistic sum, litres), once known."""
         self.invoice_matches: dict[str, InvoiceMatch] = {}
@@ -243,19 +249,42 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         """Look for leaks and unusual consumption in the imported hours."""
         stat_id = statistic_id(self.site_id, self.contract_key)
         last = await async_get_last_statistic(self.hass, stat_id)
-        if last is None:
+        known = [*self._unwritten, *([last[0]] if last else [])]
+        if not known:
             return
-        await self._async_wait_last_import()
-        last = await async_get_last_statistic(self.hass, stat_id) or last
-        first = last[0] - timedelta(days=needed_days(self.alerts))
-        self.usage = analyze(await async_get_hourly_values(self.hass, stat_id, first), self.alerts)
+        first = max(known) - timedelta(days=needed_days(self.alerts))
+        self.usage = analyze(await self._async_get_hours(first), self.alerts)
 
-    async def _async_wait_last_import(self) -> None:
-        """Wait until the hours just imported can be read from the database."""
-        if self._last_import is not None:
-            await async_wait_imported(
-                self.hass, statistic_id(self.site_id, self.contract_key), self._last_import
-            )
+    async def _async_get_hours(self, start: datetime | None = None) -> list[tuple[datetime, float]]:
+        """Return the imported hours, including the ones still to be written."""
+        stat_id = statistic_id(self.site_id, self.contract_key)
+        hours = dict(await async_get_hourly_values(self.hass, stat_id, start))
+        hours.update(
+            (hour, liters)
+            for hour, liters in self._unwritten.items()
+            if start is None or hour >= start
+        )
+        return sorted(hours.items())
+
+    async def _async_wait_written(self, last: tuple[datetime, float]) -> bool:
+        """Wait until the database ends with these hours (only from background tasks)."""
+        started = asyncio.Event()
+
+        @callback
+        def set_started(_hass: HomeAssistant) -> None:
+            started.set()
+
+        cancel = async_at_started(self.hass, set_started)
+        try:
+            await started.wait()
+        finally:
+            cancel()
+        stat_id = statistic_id(self.site_id, self.contract_key)
+        if not await async_wait_imported(self.hass, stat_id, last):
+            _LOGGER.warning("The database did not write the water consumption in time")
+            return False
+        self._unwritten = {}
+        return True
 
     @property
     def meter_index(self) -> float | None:
@@ -273,7 +302,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             self.hass, statistic_metadata(self.site_id, key, self.hass.config.language), rows
         )
         if rows:
-            self._last_import = (rows[-1]["start"], float(rows[-1]["sum"] or 0.0))
+            self._unwritten = {row["start"]: float(row["state"] or 0.0) for row in rows}
             _LOGGER.debug("Imported %d hours of water consumption", len(rows))
         if self.meter_anchor is None:
             return
@@ -475,8 +504,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         years of invoices; older ones may have been priced from real invoices).
         """
         key = self.contract_key
-        await self._async_wait_last_import()
-        hours = await async_get_hourly_values(self.hass, statistic_id(self.site_id, key))
+        hours = await self._async_get_hours()
         start_sum = 0.0
         if tariff.mode == COST_MODE_INVOICES and tariff.periods:
             cutoff = tariff.periods[0].start
@@ -603,11 +631,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             from_web
             and rows
             and self.total_liters is not None
-            and await async_wait_imported(
-                self.hass,
-                statistic_id(self.site_id, self.contract_key),
-                (rows[-1]["start"], self.total_liters),
-            )
+            and await self._async_wait_written((rows[-1]["start"], self.total_liters))
         ):
             # The app publishes the latest hours sooner than the website. The refresh
             # reads the imported hours back, so they must be in the database.
@@ -659,7 +683,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         answer that it has no data for days that it returns later.
         """
         stat_id = statistic_id(self.site_id, self.contract_key)
-        if not await async_wait_imported(self.hass, stat_id, last):
+        if not await self._async_wait_written(last):
             return
         hours = await async_get_hourly_values(self.hass, stat_id)
         readings = [HourlyReading(start=start, consumption_liters=value) for start, value in hours]
@@ -696,7 +720,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
             await self._async_import_consumption(rows)
             self.total_liters = float(rows[-1]["sum"] or 0.0)
             # The cost and the next refresh use the hours in the database.
-            await async_wait_imported(self.hass, stat_id, (rows[-1]["start"], self.total_liters))
+            await self._async_wait_written((rows[-1]["start"], self.total_liters))
             if tariff is not None:
                 await self._async_rebuild_cost(tariff)
             await self._async_analyze()

@@ -5,10 +5,14 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
 
 import pytest
 from aguasgo import AguasGoConnectionError, HourlyConsumption
 from aguasgo.const import LOCAL_TZ
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
@@ -26,6 +30,8 @@ from custom_components.aguasgo.schedule import PublicationSchedule
 from custom_components.aguasgo.statistics import (
     StoredHour,
     async_get_hourly_values,
+    async_import,
+    async_wait_imported,
     merge_statistics,
     statistic_id,
 )
@@ -245,6 +251,67 @@ async def test_old_incomplete_hours_are_repaired_once(
         assert await hass.config_entries.async_unload(mock_entry.entry_id)
     # The second start only reads the latest days.
     assert mock_client.get_hourly_consumption.await_count == 1
+
+
+async def test_nothing_waits_for_the_database_during_startup(
+    hass: HomeAssistant,
+    mock_client: MagicMock,
+    hass_storage: dict[str, Any],
+    frozen_time: FrozenDateTimeFactory,
+) -> None:
+    """Home Assistant writes nothing until it has started: waiting would delay it."""
+    frozen_time.move_to(NOW - 12 * DAY)
+    mock_entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Emivasa",
+        unique_id=UNIQUE_ID,
+        data=ENTRY_DATA,
+        options=FIXED,
+        version=2,
+    )
+    frozen_time.move_to(NOW)
+    mock_entry.add_to_hass(hass)
+    wrong = {PARTIAL - days * DAY for days in (0, 1, 9)}
+    await _import_like_older_versions(hass, mock_client, mock_entry, hass_storage, wrong)
+    before = await _values(hass)
+
+    held: list[tuple[Any, ...]] = []
+
+    def hold(*args: Any) -> None:
+        if hass.state is CoreState.running:
+            async_import(*args)
+        else:
+            held.append(args)
+
+    hass.set_state(CoreState.starting)
+    with (
+        patch("custom_components.aguasgo.coordinator.async_import", side_effect=hold),
+        patch(
+            "custom_components.aguasgo.coordinator.async_wait_imported",
+            side_effect=async_wait_imported,
+        ) as wait,
+    ):
+        assert await hass.config_entries.async_setup(mock_entry.entry_id)
+        await hass.async_block_till_done()
+        assert mock_entry.state is ConfigEntryState.LOADED
+        wait.assert_not_called()
+        assert held
+        assert await _values(hass) == before
+        # The alerts already use the corrected hours.
+        usage = mock_entry.runtime_data.usage
+        assert usage is not None
+        assert usage.comparisons["day"].consumption == 2.0
+
+        hass.set_state(CoreState.running)
+        for args in held:
+            async_import(*args)
+        hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+        await _settle(hass)
+    values = await _values(hass)
+    assert {values[start] for start in wrong} == {2.0}
+    cost = await _values(hass, COST_ID)
+    assert cost.keys() == values.keys()
+    assert sum(cost.values()) == pytest.approx(sum(values.values()))
 
 
 async def test_cost_left_behind_is_recalculated(

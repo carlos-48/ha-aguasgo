@@ -3,6 +3,26 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.13] - 2026-12-30
+
+### Español
+
+**Corregido**
+
+- Al arrancar Home Assistant, la integración podía esperar hasta 2 minutos a una
+  base de datos que no escribe nada hasta terminar el arranque. Eso retrasaba el
+  arranque completo, y la reparación de horas de la versión 2026.12.12 se aplazaba
+  hasta la siguiente consulta. Ahora no espera a nada durante el arranque.
+
+### English
+
+**Fixed**
+
+- While Home Assistant was starting, the integration could wait up to 2 minutes
+  for a database that writes nothing until startup ends. That delayed the whole
+  startup, and the repair of hours of version 2026.12.12 was put off until the next
+  check. Nothing is waited for during startup now.
+
 ## [2026.12.12] - 2026-12-30
 
 ### Español
