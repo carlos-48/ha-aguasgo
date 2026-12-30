@@ -1,0 +1,446 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Companyia d'aigua de Global Omnium",
+        "description": "Tria el teu municipi i introdueix el correu electrònic i la contrasenya amb què entres a l'app o a l'Oficina Virtual de la teua companyia d'aigua. Després rebràs un codi per correu electrònic.",
+        "data": {
+          "town": "Municipi",
+          "email": "Correu electrònic",
+          "password": "Contrasenya"
+        },
+        "data_description": {
+          "town": "El municipi del subministrament: determina la companyia (a la ciutat de València, Emivasa).",
+          "email": "Correu electrònic del teu compte.",
+          "password": "Contrasenya del teu compte."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Tornar a iniciar sessió",
+        "description": "La companyia ha rebutjat l'inici de sessió de {email}. Prem Envia per a tornar-ho a provar amb la contrasenya guardada, o escriu la nova si l'has canviada. Després rebràs un codi per correu electrònic per a recuperar tot el que falte des de l'última connexió.",
+        "data": {
+          "password": "Contrasenya"
+        },
+        "data_description": {
+          "password": "Deixa-la buida per a tornar-ho a provar amb la guardada."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigurar",
+        "description": "Canvia la contrasenya de {email} o repeteix la sincronització amb l'Oficina Virtual (per exemple, si t'han canviat el comptador). Rebràs un codi per correu electrònic. L'historial i les entitats es mantenen.",
+        "data": {
+          "password": "Contrasenya"
+        },
+        "data_description": {
+          "password": "Deixa-la buida per a mantindre la guardada."
+        }
+      },
+      "code": {
+        "title": "Codi de verificació",
+        "description": "La companyia ha enviat un codi de 6 dígits a {email}. S'usa una sola vegada, per a llegir de l'Oficina Virtual la lectura del comptador, el número de contracte, les factures antigues i l'històric. Després la integració continua connectada sense demanar més codis.",
+        "data": {
+          "code": "Codi rebut per correu electrònic",
+          "skip_web": "Continuar sense el codi"
+        },
+        "data_description": {
+          "code": "Caduca al cap de pocs minuts.",
+          "skip_web": "El consum funcionarà igual, però sense lectura del comptador ni número de contracte i amb menys factures antigues. Ho podràs fer més tard en Reconfigurar."
+        }
+      },
+      "web_problem": {
+        "title": "No s'ha pogut usar l'Oficina Virtual",
+        "description": "L'inici de sessió principal és correcte. Només falta la sincronització inicial amb l'Oficina Virtual (lectura del comptador, número de contracte i factures antigues).",
+        "data": {
+          "web_action": "Què vols fer"
+        },
+        "data_description": {
+          "web_action": "Si continues sense ella, la podràs fer més tard en Reconfigurar."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Correu electrònic o contrasenya no vàlids.",
+      "verification_required": "La companyia demana un codi de verificació per correu electrònic, cosa que aquesta versió encara no admet. Avisa al repositori de la integració.",
+      "blocked": "La companyia està rebutjant peticions. Espera una estona i torna-ho a provar.",
+      "cannot_connect": "No s'ha pogut connectar amb la companyia.",
+      "unknown": "Error inesperat.",
+      "code_required": "Escriu el codi o marca «Continuar sense el codi».",
+      "invalid_code": "El codi és incorrecte o ha caducat.",
+      "web_invalid_auth": "L'Oficina Virtual no accepta aquest correu electrònic i contrasenya, encara que l'app sí.",
+      "web_password_expired": "L'Oficina Virtual exigeix una contrasenya nova. Canvia-la a la seua web i després usa Reconfigurar.",
+      "web_terms_required": "L'Oficina Virtual exigeix acceptar noves condicions. Entra una vegada a la seua web, accepta-les i torna-ho a provar.",
+      "web_contract_unclear": "El compte té diversos contractes i no s'ha pogut identificar quin està seleccionat a l'app."
+    },
+    "abort": {
+      "already_configured": "Aquest compte ja està configurat.",
+      "reauth_successful": "S'ha tornat a iniciar sessió correctament.",
+      "reconfigure_successful": "Configuració actualitzada correctament.",
+      "no_contracts": "El compte no té contractes de subministrament.",
+      "cannot_connect": "No s'ha pogut connectar amb la companyia."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "meter_reading": {
+        "name": "Lectura del comptador"
+      },
+      "last_reading": {
+        "name": "Última lectura publicada"
+      },
+      "usage_day": {
+        "name": "Últimes 24 hores respecte a l'habitual",
+        "state_attributes": {
+          "consumption": {
+            "name": "Consum (L)"
+          },
+          "usual": {
+            "name": "Consum habitual (L)"
+          },
+          "until": {
+            "name": "Fins a"
+          }
+        }
+      },
+      "usage_week": {
+        "name": "Últims 7 dies respecte a l'habitual",
+        "state_attributes": {
+          "consumption": {
+            "name": "Consum (L)"
+          },
+          "usual": {
+            "name": "Consum habitual (L)"
+          },
+          "until": {
+            "name": "Fins a"
+          }
+        }
+      },
+      "usage_month": {
+        "name": "Últims 30 dies respecte a l'habitual",
+        "state_attributes": {
+          "consumption": {
+            "name": "Consum (L)"
+          },
+          "usual": {
+            "name": "Consum habitual (L)"
+          },
+          "until": {
+            "name": "Fins a"
+          }
+        }
+      },
+      "last_day": {
+        "name": "Consum de l'últim dia complet",
+        "state_attributes": {
+          "date": {
+            "name": "Dia"
+          },
+          "quietest_hour": {
+            "name": "Hora de menor consum"
+          }
+        }
+      },
+      "last_day_minimum": {
+        "name": "Consum mínim per hora de l'últim dia",
+        "state_attributes": {
+          "date": {
+            "name": "Dia"
+          },
+          "quietest_hour": {
+            "name": "Hora de menor consum"
+          }
+        }
+      },
+      "unbilled_consumption": {
+        "name": "Consum sense facturar",
+        "state_attributes": {
+          "since": {
+            "name": "Des de"
+          },
+          "until": {
+            "name": "Fins a"
+          },
+          "estimated": {
+            "name": "Consum estimat"
+          }
+        }
+      },
+      "unbilled_cost": {
+        "name": "Import estimat sense facturar",
+        "state_attributes": {
+          "since": {
+            "name": "Des de"
+          },
+          "until": {
+            "name": "Fins a"
+          },
+          "estimated": {
+            "name": "Consum estimat"
+          }
+        }
+      },
+      "next_invoice": {
+        "name": "Pròxima factura"
+      },
+      "last_invoice": {
+        "name": "Última factura",
+        "state_attributes": {
+          "issued_on": {
+            "name": "Data"
+          },
+          "concept": {
+            "name": "Concepte"
+          },
+          "status": {
+            "name": "Estat"
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "night_consumption": {
+        "name": "Avís de consum nocturn de la companyia",
+        "state_attributes": {
+          "message": {
+            "name": "Missatge"
+          }
+        }
+      },
+      "leak": {
+        "name": "Possible fuita",
+        "state_attributes": {
+          "since": {
+            "name": "Des de"
+          },
+          "until": {
+            "name": "Fins a"
+          },
+          "hours": {
+            "name": "Hores"
+          },
+          "min_flow": {
+            "name": "Consum mínim per hora (L)"
+          }
+        }
+      },
+      "high_flow": {
+        "name": "Cabal alt continuat",
+        "state_attributes": {
+          "since": {
+            "name": "Des de"
+          },
+          "until": {
+            "name": "Fins a"
+          },
+          "hours": {
+            "name": "Hores"
+          },
+          "min_flow": {
+            "name": "Consum mínim per hora (L)"
+          }
+        }
+      },
+      "day": {
+        "name": "Consum alt en 24 hores",
+        "state_attributes": {
+          "consumption": {
+            "name": "Consum (L)"
+          },
+          "usual": {
+            "name": "Consum habitual (L)"
+          },
+          "until": {
+            "name": "Fins a"
+          }
+        }
+      },
+      "week": {
+        "name": "Consum alt en 7 dies",
+        "state_attributes": {
+          "consumption": {
+            "name": "Consum (L)"
+          },
+          "usual": {
+            "name": "Consum habitual (L)"
+          },
+          "until": {
+            "name": "Fins a"
+          }
+        }
+      },
+      "month": {
+        "name": "Consum alt en 30 dies",
+        "state_attributes": {
+          "consumption": {
+            "name": "Consum (L)"
+          },
+          "usual": {
+            "name": "Consum habitual (L)"
+          },
+          "until": {
+            "name": "Fins a"
+          }
+        }
+      },
+      "pending_invoice": {
+        "name": "Factura pendent de pagament",
+        "state_attributes": {
+          "count": {
+            "name": "Factures pendents"
+          },
+          "amount": {
+            "name": "Import total (€)"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "login_failed": {
+      "message": "No s'ha pogut iniciar sessió a la companyia d'aigua: {error}"
+    },
+    "update_failed": {
+      "message": "Error en comunicar amb la companyia d'aigua: {error}"
+    },
+    "no_contracts": {
+      "message": "El compte no té contractes de subministrament."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configurar AguasGo",
+        "description": "Tria què vols configurar. Cada avís és un sensor binari que pots activar, desactivar i ajustar.",
+        "menu_options": {
+          "cost": "Cost de l'aigua",
+          "leak": "Possible fuita",
+          "high_flow": "Cabal alt continuat",
+          "day": "Consum alt en 24 hores",
+          "week": "Consum alt en 7 dies",
+          "month": "Consum alt en 30 dies"
+        }
+      },
+      "cost": {
+        "title": "Cost de l'aigua",
+        "description": "Tria com calcular el cost per al tauler d'Energia. Home Assistant no permet posar un preu a aquesta estadística, així que la integració crea una estadística de cost a part («Cost de l'aigua …») que has de triar com a cost en la font d'aigua del tauler.",
+        "data": {
+          "cost_mode": "Càlcul del cost",
+          "price": "Preu per m³"
+        },
+        "data_description": {
+          "cost_mode": "Amb factures, l'import de cada factura (quotes fixes i impostos inclosos) es reparteix entre les hores del seu període de facturació (mensual, bimestral o trimestral, segons la companyia) segons el consum; el que encara no s'ha facturat s'estima i es corregeix quan arriba la factura.",
+          "price": "Obligatori amb preu fix. Amb factures, s'usa per a estimar el que encara no s'ha facturat (buit: preu mitjà de la factura més pròxima)."
+        }
+      },
+      "leak": {
+        "title": "Possible fuita",
+        "description": "Avisa quan l'aigua no para de córrer: diverses hores seguides amb consum, a qualsevol hora del dia. Una casa normal té hores a zero tots els dies.",
+        "data": {
+          "enabled": "Avís activat",
+          "hours": "Hores seguides",
+          "min_flow": "Consum mínim per hora"
+        },
+        "data_description": {
+          "enabled": "Si el desactives, el seu sensor desapareix.",
+          "min_flow": "Una hora per davall d'aquesta quantitat interromp el compte."
+        }
+      },
+      "high_flow": {
+        "title": "Cabal alt continuat",
+        "description": "Avisa quan es gasta molta aigua durant diverses hores seguides, per exemple per una aixeta oberta, una canonada trencada o una cisterna que no tanca.",
+        "data": {
+          "enabled": "Avís activat",
+          "hours": "Hores seguides",
+          "min_flow": "Consum mínim per hora"
+        },
+        "data_description": {
+          "enabled": "Si el desactives, el seu sensor desapareix.",
+          "min_flow": "Una hora per davall d'aquesta quantitat interromp el compte."
+        }
+      },
+      "day": {
+        "title": "Consum alt en 24 hores",
+        "description": "Compara les últimes 24 hores publicades amb els dies anteriors.",
+        "data": {
+          "enabled": "Avís activat",
+          "max_percent": "Avisar si supera l'habitual en",
+          "min_extra": "Litres de més, com a mínim",
+          "max_liters": "Avisar sempre a partir de",
+          "periods": "Dies anteriors amb què comparar"
+        },
+        "data_description": {
+          "enabled": "Si el desactives, el seu sensor desapareix.",
+          "max_percent": "L'habitual és la mediana dels períodes anteriors. Buit: no s'usa el percentatge.",
+          "min_extra": "Només per al percentatge: evita avisos per diferències de pocs litres.",
+          "max_liters": "Límit fix en litres, sense comparar. Buit: no s'usa.",
+          "periods": "Amb més, la referència és més estable; amb menys, s'adapta abans als teus canvis. Cal tindre dades de la meitat, com a mínim."
+        }
+      },
+      "week": {
+        "title": "Consum alt en 7 dies",
+        "description": "Compara els últims 7 dies complets amb les setmanes anteriors.",
+        "data": {
+          "enabled": "Avís activat",
+          "max_percent": "Avisar si supera l'habitual en",
+          "min_extra": "Litres de més, com a mínim",
+          "max_liters": "Avisar sempre a partir de",
+          "periods": "Setmanes anteriors amb què comparar"
+        },
+        "data_description": {
+          "enabled": "Si el desactives, el seu sensor desapareix.",
+          "max_percent": "L'habitual és la mediana dels períodes anteriors. Buit: no s'usa el percentatge.",
+          "min_extra": "Només per al percentatge: evita avisos per diferències de pocs litres.",
+          "max_liters": "Límit fix en litres, sense comparar. Buit: no s'usa.",
+          "periods": "Amb més, la referència és més estable; amb menys, s'adapta abans als teus canvis. Cal tindre dades de la meitat, com a mínim."
+        }
+      },
+      "month": {
+        "title": "Consum alt en 30 dies",
+        "description": "Compara els últims 30 dies complets amb els períodes de 30 dies anteriors.",
+        "data": {
+          "enabled": "Avís activat",
+          "max_percent": "Avisar si supera l'habitual en",
+          "min_extra": "Litres de més, com a mínim",
+          "max_liters": "Avisar sempre a partir de",
+          "periods": "Períodes de 30 dies amb què comparar"
+        },
+        "data_description": {
+          "enabled": "Si el desactives, el seu sensor desapareix.",
+          "max_percent": "L'habitual és la mediana dels períodes anteriors. Buit: no s'usa el percentatge.",
+          "min_extra": "Només per al percentatge: evita avisos per diferències de pocs litres.",
+          "max_liters": "Límit fix en litres, sense comparar. Buit: no s'usa.",
+          "periods": "Amb més, la referència és més estable; amb menys, s'adapta abans als teus canvis. Cal tindre dades de la meitat, com a mínim."
+        }
+      }
+    },
+    "error": {
+      "price_required": "Indica un preu major que zero.",
+      "limit_required": "Indica un percentatge, un límit en litres o tots dos."
+    }
+  },
+  "selector": {
+    "cost_mode": {
+      "options": {
+        "none": "Sense cost",
+        "fixed": "Preu fix per m³",
+        "invoices": "Import real de les factures"
+      }
+    },
+    "web_action": {
+      "options": {
+        "retry": "Tornar-ho a provar (s'envia un codi nou)",
+        "skip": "Continuar sense l'Oficina Virtual"
+      }
+    }
+  },
+  "issues": {
+    "no_hourly_readings": {
+      "title": "Aquest comptador no envia lectures per hores",
+      "description": "La companyia no té lectures per hores del contracte de **{account}**. El més probable és que el comptador encara no siga de telelectura, o que la companyia encara no publique les seues dades.\n\nSense aquestes lectures, AguasGo no pot mostrar el consum, el seu cost ni els avisos de fuita. La integració ho comprova una vegada al dia i començarà sola si apareixen: no has de fer res.\n\nSi a l'app **Global Omnium** sí que veus el teu consum per hores, obri una incidència des de l'enllaç."
+    },
+    "no_new_data": {
+      "title": "La companyia d'aigua no publica dades noves",
+      "description": "L'última dada de **{account}** és del {date}. AguasGo es connecta bé, però la companyia no ha publicat res des d'aleshores.\n\nNo has de fer res: la integració continua comprovant-ho i recuperarà els dies que falten quan es publiquen. Mentrestant, **els avisos de fuita i de consum alt no poden detectar res nou**.\n\nComprova si l'app **Global Omnium** mostra dades més recents. Si és així, obri una incidència des de l'enllaç. Si tampoc les mostra i dura molts dies, pregunta a la teua companyia pel comptador."
+    }
+  }
+}

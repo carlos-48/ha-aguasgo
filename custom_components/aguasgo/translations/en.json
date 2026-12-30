@@ -128,6 +128,73 @@
             "name": "Until"
           }
         }
+      },
+      "last_day": {
+        "name": "Last full day consumption",
+        "state_attributes": {
+          "date": {
+            "name": "Day"
+          },
+          "quietest_hour": {
+            "name": "Quietest hour"
+          }
+        }
+      },
+      "last_day_minimum": {
+        "name": "Last day lowest hourly consumption",
+        "state_attributes": {
+          "date": {
+            "name": "Day"
+          },
+          "quietest_hour": {
+            "name": "Quietest hour"
+          }
+        }
+      },
+      "unbilled_consumption": {
+        "name": "Unbilled consumption",
+        "state_attributes": {
+          "since": {
+            "name": "Since"
+          },
+          "until": {
+            "name": "Until"
+          },
+          "estimated": {
+            "name": "Estimated consumption"
+          }
+        }
+      },
+      "unbilled_cost": {
+        "name": "Estimated unbilled amount",
+        "state_attributes": {
+          "since": {
+            "name": "Since"
+          },
+          "until": {
+            "name": "Until"
+          },
+          "estimated": {
+            "name": "Estimated consumption"
+          }
+        }
+      },
+      "next_invoice": {
+        "name": "Next invoice"
+      },
+      "last_invoice": {
+        "name": "Last invoice",
+        "state_attributes": {
+          "issued_on": {
+            "name": "Date"
+          },
+          "concept": {
+            "name": "Concept"
+          },
+          "status": {
+            "name": "Status"
+          }
+        }
       }
     },
     "binary_sensor": {
@@ -212,6 +279,17 @@
           },
           "until": {
             "name": "Until"
+          }
+        }
+      },
+      "pending_invoice": {
+        "name": "Invoice pending payment",
+        "state_attributes": {
+          "count": {
+            "name": "Pending invoices"
+          },
+          "amount": {
+            "name": "Total amount (€)"
           }
         }
       }
@@ -359,6 +437,10 @@
     "no_hourly_readings": {
       "title": "This meter does not send hourly readings",
       "description": "The company has no hourly readings for the contract of **{account}**. Most likely the meter is not a smart one yet, or the company does not publish its data yet.\n\nWithout them, AguasGo cannot show the consumption, its cost or the leak alerts. The integration checks once a day and starts on its own if they appear: there is nothing to do.\n\nIf you do see your hourly consumption in the **Global Omnium** app, open an issue from the link."
+    },
+    "no_new_data": {
+      "title": "The water company is not publishing new data",
+      "description": "The latest data of **{account}** is from {date}. AguasGo connects correctly, but the company has published nothing since then.\n\nThere is nothing to do: the integration keeps checking and will recover the missing days when they are published. Meanwhile, **the leak and high consumption alerts cannot detect anything new**.\n\nCheck whether the **Global Omnium** app shows more recent data. If it does, open an issue from the link. If it does not and this lasts for many days, ask your company about the meter."
     }
   }
 }

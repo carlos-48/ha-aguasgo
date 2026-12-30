@@ -3,6 +3,34 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.14] - 2026-12-30
+
+### Español
+
+**Añadido**
+
+- Datos de facturación de la compañía, los mismos que muestra la app: consumo e
+  importe estimado sin facturar, fecha de la próxima factura, última factura y si
+  está pendiente de pago.
+- Consumo del último día completo y de su hora más baja: si nunca llega a cero,
+  algo pierde agua todo el tiempo.
+- Aviso en Reparaciones si la compañía deja de publicar datos durante 4 días.
+- Traducción al catalán/valenciano.
+- Preguntas frecuentes en el README y formulario para comunicar problemas.
+
+### English
+
+**Added**
+
+- Billing data of the company, the same that the app shows: unbilled consumption
+  and its estimated amount, date of the next invoice, last invoice and whether it
+  is pending payment.
+- Consumption of the last full day and of its quietest hour: if it never reaches
+  zero, something leaks all the time.
+- Notice in Repairs if the company stops publishing data for 4 days.
+- Catalan/Valencian translation.
+- Frequently asked questions in the README and a form to report problems.
+
 ## [2026.12.13] - 2026-12-30
 
 ### Español

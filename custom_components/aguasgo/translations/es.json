@@ -128,6 +128,73 @@
             "name": "Hasta"
           }
         }
+      },
+      "last_day": {
+        "name": "Consumo del último día completo",
+        "state_attributes": {
+          "date": {
+            "name": "Día"
+          },
+          "quietest_hour": {
+            "name": "Hora de menor consumo"
+          }
+        }
+      },
+      "last_day_minimum": {
+        "name": "Consumo mínimo por hora del último día",
+        "state_attributes": {
+          "date": {
+            "name": "Día"
+          },
+          "quietest_hour": {
+            "name": "Hora de menor consumo"
+          }
+        }
+      },
+      "unbilled_consumption": {
+        "name": "Consumo sin facturar",
+        "state_attributes": {
+          "since": {
+            "name": "Desde"
+          },
+          "until": {
+            "name": "Hasta"
+          },
+          "estimated": {
+            "name": "Consumo estimado"
+          }
+        }
+      },
+      "unbilled_cost": {
+        "name": "Importe estimado sin facturar",
+        "state_attributes": {
+          "since": {
+            "name": "Desde"
+          },
+          "until": {
+            "name": "Hasta"
+          },
+          "estimated": {
+            "name": "Consumo estimado"
+          }
+        }
+      },
+      "next_invoice": {
+        "name": "Próxima factura"
+      },
+      "last_invoice": {
+        "name": "Última factura",
+        "state_attributes": {
+          "issued_on": {
+            "name": "Fecha"
+          },
+          "concept": {
+            "name": "Concepto"
+          },
+          "status": {
+            "name": "Estado"
+          }
+        }
       }
     },
     "binary_sensor": {
@@ -212,6 +279,17 @@
           },
           "until": {
             "name": "Hasta"
+          }
+        }
+      },
+      "pending_invoice": {
+        "name": "Factura pendiente de pago",
+        "state_attributes": {
+          "count": {
+            "name": "Facturas pendientes"
+          },
+          "amount": {
+            "name": "Importe total (€)"
           }
         }
       }
@@ -359,6 +437,10 @@
     "no_hourly_readings": {
       "title": "Este contador no envía lecturas por horas",
       "description": "La compañía no tiene lecturas por horas del contrato de **{account}**. Lo más probable es que el contador todavía no sea de telelectura, o que la compañía aún no publique sus datos.\n\nSin esas lecturas, AguasGo no puede mostrar el consumo, su coste ni los avisos de fuga. La integración lo comprueba una vez al día y empezará sola si aparecen: no tienes que hacer nada.\n\nSi en la app **Global Omnium** sí ves tu consumo por horas, abre una incidencia desde el enlace."
+    },
+    "no_new_data": {
+      "title": "La compañía de agua no publica datos nuevos",
+      "description": "El último dato de **{account}** es del {date}. AguasGo se conecta bien, pero la compañía no ha publicado nada desde entonces.\n\nNo tienes que hacer nada: la integración sigue comprobándolo y recuperará los días que falten cuando se publiquen. Mientras tanto, **los avisos de fuga y de consumo alto no pueden detectar nada nuevo**.\n\nComprueba si la app **Global Omnium** muestra datos más recientes. Si es así, abre una incidencia desde el enlace. Si tampoco los muestra y dura muchos días, pregunta a tu compañía por el contador."
     }
   }
 }

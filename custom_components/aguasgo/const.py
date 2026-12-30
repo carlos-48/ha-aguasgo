@@ -110,6 +110,9 @@ MAX_IMPORT_DELAY: Final = timedelta(hours=24)
 """Longest time between attempts of a history import that keeps failing."""
 
 ISSUE_NO_READINGS: Final = "no_hourly_readings"
+ISSUE_NO_NEW_DATA: Final = "no_new_data"
+NO_NEW_DATA_AFTER: Final = timedelta(days=4)
+"""Age of the newest hour from which the user is told that no data arrives."""
 DOCS_URL: Final = "https://github.com/carlos-48/ha-aguasgo"
 
 RECENT_DAYS: Final = 2

@@ -1,0 +1,10 @@
+name: Idea / Feature request
+description: Propón una mejora (español, valencià/català o English)
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Qué te gustaría y para qué lo usarías / What you would like and why
+    validations:
+      required: true

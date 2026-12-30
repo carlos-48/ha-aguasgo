@@ -13,6 +13,7 @@ from aguasgo import (
     AguasGoClient,
     BilledReading,
     Contract,
+    CurrentPeriod,
     HourlyConsumption,
     HourlyReading,
     Invoice,
@@ -121,6 +122,17 @@ INVOICES = [
 ]
 
 
+CURRENT_PERIOD = CurrentPeriod(
+    start=date(2026, 11, 1),
+    end=date(2026, 12, 19),
+    consumption_m3=16.0,
+    cost_eur=76.74,
+    next_reading_on=None,
+    next_invoice_on=date(2027, 1, 7),
+    estimated=False,
+)
+
+
 def serve_history(published_until: datetime | None) -> Callable[[date, date], HourlyConsumption]:
     """Serve readings from HISTORY_START up to ``published_until`` (like the site)."""
 
@@ -156,6 +168,7 @@ def mock_client() -> Generator[MagicMock]:
     client.get_hourly_consumption.side_effect = serve_history(None)
     client.get_billed_readings.return_value = BILLED
     client.get_invoices.return_value = INVOICES
+    client.get_current_period.return_value = CURRENT_PERIOD
     with (
         patch("custom_components.aguasgo.config_flow.async_create_client", return_value=client),
         patch("custom_components.aguasgo.async_create_client", return_value=client),

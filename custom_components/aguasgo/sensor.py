@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.sensor import (
@@ -12,7 +12,9 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfVolume
+from homeassistant.const import CURRENCY_EURO, PERCENTAGE, EntityCategory, UnitOfVolume
+
+from aguasgo.const import LOCAL_TZ
 
 from .const import PERIOD_DAYS
 from .entity import AguasGoEntity, usage_attributes
@@ -23,7 +25,10 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+    from aguasgo import CurrentPeriod, Invoice
+
     from .coordinator import AguasGoConfigEntry, AguasGoCoordinator, ContractData
+    from .usage import Day
 
 PARALLEL_UPDATES = 0
 
@@ -32,7 +37,8 @@ PARALLEL_UPDATES = 0
 class AguasGoSensorEntityDescription(SensorEntityDescription):
     """Describes an AguasGo sensor."""
 
-    value_fn: Callable[[AguasGoCoordinator, ContractData], float | datetime | None]
+    value_fn: Callable[[AguasGoCoordinator, ContractData], float | datetime | date | None]
+    attributes_fn: Callable[[AguasGoCoordinator], dict[str, Any]] | None = None
 
 
 def _meter_index(coordinator: AguasGoCoordinator, data: ContractData) -> float | None:  # noqa: ARG001
@@ -47,6 +53,45 @@ def _meter_index(coordinator: AguasGoCoordinator, data: ContractData) -> float |
 def _last_reading(coordinator: AguasGoCoordinator, data: ContractData) -> datetime | None:  # noqa: ARG001
     """End of the latest published hour."""
     return data.latest.start + timedelta(hours=1) if data.latest else None
+
+
+def _period(coordinator: AguasGoCoordinator) -> CurrentPeriod | None:
+    return coordinator.billing.period if coordinator.billing else None
+
+
+def _period_attributes(coordinator: AguasGoCoordinator) -> dict[str, Any]:
+    period = _period(coordinator)
+    return {
+        "since": period.start if period else None,
+        "until": period.end if period else None,
+        "estimated": period.estimated if period else None,
+    }
+
+
+def _last_invoice(coordinator: AguasGoCoordinator) -> Invoice | None:
+    billing = coordinator.billing
+    return billing.invoices[-1] if billing and billing.invoices else None
+
+
+def _invoice_attributes(coordinator: AguasGoCoordinator) -> dict[str, Any]:
+    invoice = _last_invoice(coordinator)
+    return {
+        "issued_on": invoice.issued_on if invoice else None,
+        "concept": invoice.concept if invoice else None,
+        "status": invoice.status if invoice else None,
+    }
+
+
+def _last_day(coordinator: AguasGoCoordinator) -> Day | None:
+    return coordinator.usage.last_day if coordinator.usage else None
+
+
+def _last_day_attributes(coordinator: AguasGoCoordinator) -> dict[str, Any]:
+    day = _last_day(coordinator)
+    return {
+        "date": day.start.astimezone(LOCAL_TZ).date() if day else None,
+        "quietest_hour": day.quietest if day else None,
+    }
 
 
 SENSORS: tuple[AguasGoSensorEntityDescription, ...] = (
@@ -64,6 +109,57 @@ SENSORS: tuple[AguasGoSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=_last_reading,
+    ),
+    AguasGoSensorEntityDescription(
+        key="last_day",
+        translation_key="last_day",
+        device_class=SensorDeviceClass.WATER,
+        native_unit_of_measurement=UnitOfVolume.LITERS,
+        suggested_display_precision=0,
+        value_fn=lambda c, _: day.consumption if (day := _last_day(c)) else None,
+        attributes_fn=_last_day_attributes,
+    ),
+    AguasGoSensorEntityDescription(
+        key="last_day_minimum",
+        translation_key="last_day_minimum",
+        device_class=SensorDeviceClass.WATER,
+        native_unit_of_measurement=UnitOfVolume.LITERS,
+        suggested_display_precision=0,
+        value_fn=lambda c, _: day.minimum if (day := _last_day(c)) else None,
+        attributes_fn=_last_day_attributes,
+    ),
+    AguasGoSensorEntityDescription(
+        key="unbilled_consumption",
+        translation_key="unbilled_consumption",
+        device_class=SensorDeviceClass.WATER,
+        native_unit_of_measurement=UnitOfVolume.CUBIC_METERS,
+        suggested_display_precision=0,
+        value_fn=lambda c, _: period.consumption_m3 if (period := _period(c)) else None,
+        attributes_fn=_period_attributes,
+    ),
+    AguasGoSensorEntityDescription(
+        key="unbilled_cost",
+        translation_key="unbilled_cost",
+        device_class=SensorDeviceClass.MONETARY,
+        native_unit_of_measurement=CURRENCY_EURO,
+        suggested_display_precision=2,
+        value_fn=lambda c, _: period.cost_eur if (period := _period(c)) else None,
+        attributes_fn=_period_attributes,
+    ),
+    AguasGoSensorEntityDescription(
+        key="next_invoice",
+        translation_key="next_invoice",
+        device_class=SensorDeviceClass.DATE,
+        value_fn=lambda c, _: period.next_invoice_on if (period := _period(c)) else None,
+    ),
+    AguasGoSensorEntityDescription(
+        key="last_invoice",
+        translation_key="last_invoice",
+        device_class=SensorDeviceClass.MONETARY,
+        native_unit_of_measurement=CURRENCY_EURO,
+        suggested_display_precision=2,
+        value_fn=lambda c, _: invoice.amount_eur if (invoice := _last_invoice(c)) else None,
+        attributes_fn=_invoice_attributes,
     ),
 )
 
@@ -104,12 +200,18 @@ class AguasGoSensor(AguasGoEntity, SensorEntity):
     entity_description: AguasGoSensorEntityDescription
 
     @property
-    def native_value(self) -> float | datetime | None:
+    def native_value(self) -> float | datetime | date | None:
         """Return the sensor value."""
         data = self.contract_data
         if data is None:
             return None
         return self.entity_description.value_fn(self.coordinator, data)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the details of the value."""
+        attributes_fn = self.entity_description.attributes_fn
+        return attributes_fn(self.coordinator) if attributes_fn else None
 
 
 class AguasGoUsageSensor(AguasGoEntity, SensorEntity):

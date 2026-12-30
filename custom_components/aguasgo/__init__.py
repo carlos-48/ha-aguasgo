@@ -22,7 +22,12 @@ from .const import (
     CONF_SITE,
     DOMAIN,
 )
-from .coordinator import AguasGoConfigEntry, AguasGoCoordinator, no_readings_issue_id
+from .coordinator import (
+    AguasGoConfigEntry,
+    AguasGoCoordinator,
+    no_new_data_issue_id,
+    no_readings_issue_id,
+)
 from .helpers import CostStore, async_create_client
 from .web import WebStore
 
@@ -84,6 +89,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: AguasGoConfigEntry) -> 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Forget the stored state when the entry is deleted."""
     ir.async_delete_issue(hass, DOMAIN, no_readings_issue_id(entry))
+    ir.async_delete_issue(hass, DOMAIN, no_new_data_issue_id(entry))
     if entry.unique_id is not None:
         await WebStore(hass, entry.unique_id).async_remove()
         await CostStore(hass, entry.unique_id).async_remove()

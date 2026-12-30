@@ -466,7 +466,7 @@ async def test_no_cost_by_default(
     _history(mock_client, NOW - timedelta(days=1))
     await _setup(hass, mock_entry)
     assert await _last_cost(hass) is None
-    mock_client.get_invoices.assert_not_called()
+    mock_client.get_billed_readings.assert_not_called()
 
 
 async def test_fixed_price_cost(
@@ -476,7 +476,7 @@ async def test_fixed_price_cost(
         hass, mock_entry, mock_client, {CONF_COST_MODE: COST_MODE_FIXED, CONF_PRICE: 2.0}
     )
     assert await _last_cost(hass) == pytest.approx(liters / 1000 * 2.0)
-    mock_client.get_invoices.assert_not_called()
+    mock_client.get_billed_readings.assert_not_called()
 
 
 @pytest.mark.parametrize(("price", "per_liter"), [(None, 0.5), (3.0, 0.003)])

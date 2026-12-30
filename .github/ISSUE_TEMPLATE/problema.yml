@@ -1,0 +1,61 @@
+name: Problema / Bug report
+description: Algo no funciona como esperas (puedes escribir en español, valencià/català o English)
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **No publiques datos personales**: ni e-mail, contraseña, código recibido,
+        dirección o número de contrato, tampoco en capturas o registros.
+
+        *Do not post personal data: e-mail, password, codes, address or contract number.*
+  - type: input
+    id: town
+    attributes:
+      label: Compañía o municipio / Company or town
+      placeholder: Emivasa (València)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión de AguasGo / AguasGo version
+      placeholder: 2026.12.14
+    validations:
+      required: true
+  - type: input
+    id: ha
+    attributes:
+      label: Versión de Home Assistant / Home Assistant version
+      placeholder: 2026.12.4
+    validations:
+      required: true
+  - type: dropdown
+    id: hourly
+    attributes:
+      label: ¿Ves tu consumo por horas en la app Global Omnium? / Does the app show hourly consumption?
+      options:
+        - Sí / Yes
+        - No
+        - No lo sé / I don't know
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Qué ocurre y qué esperabas / What happens and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnósticos y registro / Diagnostics and log
+      description: >-
+        Ajustes → Dispositivos y servicios → AguasGo → ⋮ → Descargar diagnósticos.
+        No incluyen datos personales. Arrastra aquí el archivo.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacidad / Privacy
+      options:
+        - label: He comprobado que no hay datos personales / I checked there is no personal data
+          required: true

@@ -24,7 +24,7 @@ wheels = [
 
 [[package]]
 name = "aguasgo-py"
-version = "2026.12.4"
+version = "2026.12.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
@@ -32,9 +32,9 @@ dependencies = [
     { name = "tzdata", marker = "sys_platform == 'win32'" },
     { name = "yarl" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/59/43/9267525a775368ff425ea77c64ded415957884068761389724b7a0b2dedf/aguasgo_py-2026.12.4.tar.gz", hash = "sha256:dd910c1011eef19494fa150785585af8f5b921202ad87ed47d0636b25c460e57", size = 42532, upload-time = "2026-12-23T11:17:03.346Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/08/80/0afc1bbda5cff44d0e27fc843e0ea3edccfd1ad001492cea8efab3ea6467/aguasgo_py-2026.12.5.tar.gz", hash = "sha256:906691f1d329ff336492e730f248d6b6f0f984d4185da66431265e391489b799", size = 43939, upload-time = "2026-12-30T21:10:37.427Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c6/67/bdc7324b5b6d6a01a3a54e6147708daef602cfe929438abe02d056d79acd/aguasgo_py-2026.12.4-py3-none-any.whl", hash = "sha256:59a0323f6f5675ca926e0a718c9e79d83354b1d6553684db135c9c9f6d81c5a3", size = 31866, upload-time = "2026-12-23T11:17:02.297Z" },
+    { url = "https://files.pythonhosted.org/packages/84/90/619eb7407b6b4ea846a3e1d8c5820bfb1d3f5195d6a5b43af7d390eba7c4/aguasgo_py-2026.12.5-py3-none-any.whl", hash = "sha256:0ef4c1c32e24357d5bd296d28c6a4be4e387728041b4993fa862e4e8fedad6d4", size = 32719, upload-time = "2026-12-30T21:10:36.287Z" },
 ]
 
 [[package]]
@@ -1183,7 +1183,7 @@ wheels = [
 
 [[package]]
 name = "ha-aguasgo"
-version = "2026.12.13"
+version = "2026.12.14"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -1201,7 +1201,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "aguasgo-py", specifier = "==2026.12.4" },
+    { name = "aguasgo-py", specifier = "==2026.12.5" },
     { name = "mypy", specifier = ">=1.15" },
     { name = "pre-commit", specifier = ">=4.0" },
     { name = "pytest-cov", specifier = ">=7.0" },

@@ -22,7 +22,9 @@ from aguasgo import (
     AguasGoClient,
     AguasGoError,
     Contract,
+    CurrentPeriod,
     HourlyReading,
+    Invoice,
     get_site,
 )
 from aguasgo.const import LOCAL_TZ
@@ -41,9 +43,11 @@ from .const import (
     ERROR_RETRY_INTERVAL,
     FILL_INTERVAL,
     FILL_MAX_ATTEMPTS,
+    ISSUE_NO_NEW_DATA,
     ISSUE_NO_READINGS,
     LONG_GAP_DAYS,
     MAX_IMPORT_DELAY,
+    NO_NEW_DATA_AFTER,
     NO_READINGS_INTERVAL,
     RECENT_DAYS,
     REPAIR_MAX_DAYS,
@@ -117,6 +121,21 @@ def no_readings_issue_id(entry: ConfigEntry) -> str:
     return f"{ISSUE_NO_READINGS}_{entry.entry_id}"
 
 
+def no_new_data_issue_id(entry: ConfigEntry) -> str:
+    """Return the ID of the repair issue about data that stopped arriving."""
+    return f"{ISSUE_NO_NEW_DATA}_{entry.entry_id}"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Billing:
+    """What the company says about the money."""
+
+    period: CurrentPeriod | None
+    """The consumption that has no invoice yet."""
+    invoices: tuple[Invoice, ...]
+    """Invoices listed by the app, oldest first."""
+
+
 class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
     """Refresh data and import statistics (the client logs in when needed)."""
 
@@ -171,6 +190,10 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         self.total_liters: float | None = None
         """Imported consumption (statistic sum, litres), once known."""
         self.invoice_matches: dict[str, InvoiceMatch] = {}
+        self._invoices: tuple[list[Invoice], datetime] | None = None
+        self.billing: Billing | None = None
+        self._billing_read: tuple[datetime | None, datetime] | None = None
+        """Newest published hour when the billing data was read, and when that was."""
         self.alerts = alert_settings(config_entry.options)
         self.usage: Usage | None = None
         """Possible leaks and unusual consumption, once there is history."""
@@ -199,7 +222,57 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         now = dt_util.utcnow()
         latest = result[self.contract_key].latest if result else None
         self.update_interval = await self._async_next_interval(now, latest)
+        if result:
+            await self._async_refresh_billing(now)
+            self._async_check_age(now)
         return AguasGoData(contracts=result, refreshed_at=now)
+
+    async def _async_refresh_billing(self, now: datetime) -> None:
+        """Read the period without an invoice and the invoices.
+
+        They change with the hours of each day. They are an extra: no problem with
+        them, not even a rejected session, may stop the consumption.
+        """
+        if self._billing_read is not None:
+            newest, read_at = self._billing_read
+            if newest == self._newest and now - read_at < TARIFF_REFRESH_INTERVAL:
+                return
+        self._billing_read = (self._newest, now)
+        try:
+            period = await self.client.get_current_period()
+            invoices = await self._async_get_invoices(now)
+        except AguasGoError as err:
+            _LOGGER.info("Could not read the billing data, it will be retried: %s", err)
+            return
+        self.billing = Billing(period=period, invoices=tuple(invoices))
+
+    async def _async_get_invoices(self, now: datetime) -> list[Invoice]:
+        """Return the invoices listed by the app, read about once a day."""
+        if self._invoices is None or now - self._invoices[1] >= TARIFF_REFRESH_INTERVAL:
+            today = now.astimezone(LOCAL_TZ).date()
+            invoices = await self.client.get_invoices(today - timedelta(days=6 * 366), today)
+            self._invoices = (invoices, now)
+        return self._invoices[0]
+
+    def _async_check_age(self, now: datetime) -> None:
+        """Tell the user when the company stops publishing hours."""
+        issue_id = no_new_data_issue_id(self.config_entry)
+        if self._newest is None or now - self._newest < NO_NEW_DATA_AFTER:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            learn_more_url=DOCS_URL,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=ISSUE_NO_NEW_DATA,
+            translation_placeholders={
+                "account": self.config_entry.title,
+                "date": self._newest.astimezone(LOCAL_TZ).strftime("%d/%m/%Y"),
+            },
+        )
 
     async def _async_next_interval(self, now: datetime, latest: HourlyReading | None) -> timedelta:
         """Return the time until the next check, around the usual publication time."""
@@ -437,7 +510,7 @@ class AguasGoCoordinator(DataUpdateCoordinator[AguasGoData]):
         today = dt_util.now(LOCAL_TZ).date()
         try:
             billed = await self.client.get_billed_readings(today - timedelta(days=5 * 366), today)
-            invoices = await self.client.get_invoices(today - timedelta(days=6 * 366), today)
+            invoices = await self._async_get_invoices(now)
             archive = await self._web_store.async_load_archive()
             billed = archive.merged_billed(billed)
             invoices = archive.merged_invoices(invoices)

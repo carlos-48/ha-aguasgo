@@ -15,6 +15,24 @@
       },
       "usage_month": {
         "default": "mdi:water-percent"
+      },
+      "last_day": {
+        "default": "mdi:calendar-check"
+      },
+      "last_day_minimum": {
+        "default": "mdi:water-minus"
+      },
+      "unbilled_consumption": {
+        "default": "mdi:water-sync"
+      },
+      "unbilled_cost": {
+        "default": "mdi:cash-clock"
+      },
+      "next_invoice": {
+        "default": "mdi:calendar-arrow-right"
+      },
+      "last_invoice": {
+        "default": "mdi:receipt-text"
       }
     },
     "binary_sensor": {
@@ -52,6 +70,12 @@
         "default": "mdi:calendar-month",
         "state": {
           "on": "mdi:water-alert"
+        }
+      },
+      "pending_invoice": {
+        "default": "mdi:receipt-text-check",
+        "state": {
+          "on": "mdi:receipt-text-clock"
         }
       }
     }

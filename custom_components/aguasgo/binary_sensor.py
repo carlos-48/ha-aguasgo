@@ -22,6 +22,8 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
     from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+    from aguasgo import Invoice
+
     from .coordinator import AguasGoConfigEntry
 
 PARALLEL_UPDATES = 0
@@ -30,6 +32,10 @@ NIGHT_CONSUMPTION = BinarySensorEntityDescription(
     key="night_consumption",
     translation_key="night_consumption",
     device_class=BinarySensorDeviceClass.PROBLEM,
+)
+
+PENDING_INVOICE = BinarySensorEntityDescription(
+    key="pending_invoice", translation_key="pending_invoice"
 )
 
 ALERT_SENSORS = tuple(
@@ -51,6 +57,7 @@ async def async_setup_entry(
     registry = er.async_get(hass)
     for reference in coordinator.data.contracts:
         entities.append(AguasGoNightConsumptionSensor(coordinator, reference, NIGHT_CONSUMPTION))
+        entities.append(AguasGoPendingInvoiceSensor(coordinator, reference, PENDING_INVOICE))
         for description in ALERT_SENSORS:
             entity = (
                 AguasGoRunSensor if description.key in RUN_ALERTS else AguasGoHighUsageSensor
@@ -78,6 +85,32 @@ class AguasGoNightConsumptionSensor(AguasGoEntity, BinarySensorEntity):
         """Return the message published by the site."""
         data = self.contract_data
         return {"message": data.alarms[0] if data and data.alarms else None}
+
+
+class AguasGoPendingInvoiceSensor(AguasGoEntity, BinarySensorEntity):
+    """On when the app offers to pay an invoice."""
+
+    @property
+    def _payable(self) -> list[Invoice] | None:
+        billing = self.coordinator.billing
+        if billing is None or all(invoice.payable is None for invoice in billing.invoices):
+            return None
+        return [invoice for invoice in billing.invoices if invoice.payable]
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return whether any invoice can be paid."""
+        payable = self._payable
+        return None if payable is None else bool(payable)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return how many there are and their total amount (EUR)."""
+        payable = self._payable
+        return {
+            "count": None if payable is None else len(payable),
+            "amount": None if payable is None else round(sum(i.amount_eur for i in payable), 2),
+        }
 
 
 class AguasGoRunSensor(AguasGoEntity, BinarySensorEntity):

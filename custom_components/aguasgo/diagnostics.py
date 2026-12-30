@@ -54,6 +54,15 @@ async def async_get_config_entry_diagnostics(
             }
             for match in coordinator.invoice_matches.values()
         ],
+        "billing": (
+            {
+                "period": coordinator.billing.period is not None,
+                "invoices": len(coordinator.billing.invoices),
+                "statuses": sorted({i.status for i in coordinator.billing.invoices}),
+            }
+            if coordinator.billing
+            else None
+        ),
         "contracts": [
             {
                 "status": item.contract.status,

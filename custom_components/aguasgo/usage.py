@@ -58,6 +58,18 @@ class Run:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Day:
+    """Consumption of one local day."""
+
+    start: datetime
+    consumption: float
+    minimum: float
+    """Litres in the quietest hour: never zero if something leaks all the time."""
+    quietest: datetime
+    """Start of the (first) quietest hour."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Comparison:
     """Consumption of the latest period compared with the previous ones."""
 
@@ -144,6 +156,27 @@ def compare(
     )
 
 
+def last_full_day(hours: Mapping[datetime, float], end: datetime) -> Day | None:
+    """Return the latest local day with all its hours known (23 or 25 some days)."""
+    midnight = last_midnight(end)
+    first = last_midnight(midnight - _HOUR)
+    count = int((midnight - first) / _HOUR)
+    known = [
+        (liters, first + index * _HOUR)
+        for index in range(count)
+        if (liters := hours.get(first + index * _HOUR)) is not None
+    ]
+    if len(known) < count:
+        return None
+    minimum, quietest = min(known)
+    return Day(
+        start=first,
+        consumption=sum(liters for liters, _ in known),
+        minimum=minimum,
+        quietest=quietest,
+    )
+
+
 def is_high(comparison: Comparison, settings: Mapping[str, Any]) -> bool:
     """Return whether the consumption exceeds any of the limits.
 
@@ -169,6 +202,7 @@ class Usage:
 
     runs: dict[str, Run | None]
     comparisons: dict[str, Comparison | None]
+    last_day: Day | None
 
 
 def alert_settings(options: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
@@ -215,4 +249,5 @@ def analyze(
             )
             for alert, days in PERIOD_DAYS.items()
         },
+        last_day=last_full_day(known, end),
     )

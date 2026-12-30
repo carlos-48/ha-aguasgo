@@ -15,7 +15,7 @@ resto de empresas del grupo). Usa la librería
 
 > *English: unofficial Home Assistant integration for the Global Omnium water
 > app and virtual office (Spain). It imports hourly water consumption into the Energy
-> dashboard. The UI is translated to English and Spanish.*
+> dashboard. The UI is translated to English, Spanish and Catalan/Valencian.*
 
 No está afiliada a Global Omnium. Solo **lee** datos: nunca modifica nada de tu cuenta.
 
@@ -58,6 +58,10 @@ water meter, Spain.*
   instalación (en cuentas reales llega a varios años atrás), para comparar con
   años anteriores.
 - **Lectura del contador** (m³) y **hora de la última lectura publicada**.
+- **Último día completo**: su consumo y el de su hora más baja. Si esa hora nunca
+  baja de cero, algo pierde agua todo el tiempo.
+- **[Facturas](#facturas)**: consumo e importe aún sin facturar, fecha de la
+  próxima factura, importe de la última y si está pendiente de pago.
 - **Coste del agua** opcional para el panel de Energía: precio fijo por m³ o
   importe real de tus facturas, con todo el histórico.
 - **[Avisos configurables](#avisos-de-fuga-y-consumo-alto)** de posible fuga,
@@ -230,6 +234,25 @@ se recalcula todo el histórico automáticamente.
   se borra; quítala del panel de Energía y, si quieres, bórrala en
   **Herramientas para desarrolladores → Estadísticas**.
 
+## Facturas
+
+Estos datos los calcula **la compañía** y son los mismos que ves en la app:
+
+| Entidad | Qué muestra |
+| --- | --- |
+| **Consumo sin facturar** | m³ del periodo que aún no tiene factura, con sus fechas |
+| **Importe estimado sin facturar** | estimación de la compañía, con cuotas fijas e impuestos |
+| **Próxima factura** | fecha prevista |
+| **Última factura** | importe, fecha, concepto y estado |
+| **Factura pendiente de pago** | se activa si la app permite pagar alguna factura |
+
+- Cuando la compañía lee el contador, el periodo deja de crecer, pero sigue
+  apareciendo hasta que llega su factura. Los días siguientes se verán después.
+- El importe estimado puede no coincidir con el coste del panel de Energía, que
+  reparte el precio de tus facturas anteriores entre las horas.
+- Si tu compañía no ofrece alguno de estos datos, su sensor aparece como
+  *desconocido*. El resto funciona igual.
+
 ## Avisos de fuga y consumo alto
 
 La integración analiza el consumo por horas y crea un sensor binario por aviso.
@@ -375,15 +398,57 @@ al día); **Reconfigurar** también la ajusta. Sin el código, el sensor aparece
 - **Si tu contador no envía lecturas por horas**, verás un aviso en
   **Ajustes → Reparaciones**. La integración lo comprueba una vez al día y empieza
   sola si aparecen.
+- **Si la compañía deja de publicar datos** durante 4 días, también verás un aviso
+  en **Reparaciones**, que desaparece solo cuando vuelven.
 - Si tu cuenta tiene varios contratos, la integración usa el que tengas
   **seleccionado en la app** (la API de la app trabaja con uno a la vez).
 - Varias cuentas: añade la integración una vez por cuenta.
+
+## Preguntas frecuentes
+
+**¿Por qué no veo el consumo de hoy?**
+La compañía publica los datos una vez al día, normalmente por la mañana, y llegan
+hasta esa hora. El resto del día aparece al día siguiente.
+
+**¿Sirve para cortar el agua si hay una fuga?**
+No. Los datos llegan con hasta un día de retraso. Para eso hace falta un sensor de
+inundación o un caudalímetro propio.
+
+**¿Cada cuánto consulta? ¿Puedo pedir los datos ahora?**
+Aprende a qué hora publica tu compañía y pregunta entonces. Para forzar una
+consulta, recarga la integración (**AguasGo → ⋮ → Recargar**), pero no habrá nada
+nuevo hasta que la compañía publique.
+
+**Mi contador no aparece por horas en la app. ¿Funcionará?**
+No hay consumo por horas que mostrar, así que solo tendrás los datos de facturas.
+
+**Tengo varios contratos en la misma cuenta.**
+Se usa el que tengas **seleccionado en la app**. La app solo da los datos de ese, y
+cambiarlo modificaría tu cuenta, algo que la integración nunca hace. Si cada
+contrato está en una cuenta distinta, añade la integración una vez por cuenta.
+
+**¿Por qué el coste cambia cuando llega la factura?**
+Hasta entonces es una estimación. Al llegar, se recalcula con el importe real.
+
+**¿Por qué el consumo no coincide exactamente con la factura?**
+La factura usa m³ enteros y la app redondea cada hora a litros.
+
+**¿Me pedirá códigos cada poco tiempo?**
+No. Solo si la app rechaza tu contraseña o si eliges **Reconfigurar**.
+
+**He cambiado de contador.**
+Usa **⋮ → Reconfigurar** para volver a leer su índice. El histórico se conserva.
+
+**¿Funciona con mi compañía?**
+Todas las de la [lista](#compañías-compatibles) usan el mismo sistema, pero solo se
+ha probado con una cuenta real de Emivasa. Si usas otra, cuéntalo en una
+[incidencia](https://github.com/carlos-48/ha-aguasgo/issues), vaya bien o mal.
 
 ## Diagnóstico
 
 Si algo falla, descarga los diagnósticos desde la tarjeta de la integración
 (no incluyen e-mail, contraseña, dirección ni número de contrato) y abre una
-[incidencia](https://github.com/carlos-48/ha-aguasgo/issues).
+[incidencia](https://github.com/carlos-48/ha-aguasgo/issues/new/choose).
 
 Para más detalle en el registro:
 
