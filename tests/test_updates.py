@@ -207,17 +207,15 @@ async def test_old_incomplete_hours_are_repaired_once(
     hass: HomeAssistant,
     mock_client: MagicMock,
     hass_storage: dict[str, Any],
+    frozen_time: FrozenDateTimeFactory,
     anchor_days: int,
 ) -> None:
     """Updating the integration repairs consumption, cost and meter index."""
+    frozen_time.move_to(NOW - 12 * DAY)  # when the integration was installed
     mock_entry = MockConfigEntry(
-        domain=DOMAIN,
-        title="Emivasa",
-        unique_id=UNIQUE_ID,
-        data=ENTRY_DATA,
-        version=2,
-        created_at=NOW - 12 * DAY,
+        domain=DOMAIN, title="Emivasa", unique_id=UNIQUE_ID, data=ENTRY_DATA, version=2
     )
+    frozen_time.move_to(NOW)
     mock_entry.add_to_hass(hass)
     anchor = PARTIAL - anchor_days * DAY
     hass.config_entries.async_update_entry(
