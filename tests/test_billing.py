@@ -13,8 +13,8 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import async_fire_time_changed
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 
-from custom_components.aguasgo.const import DOMAIN
-from custom_components.aguasgo.coordinator import no_new_data_issue_id
+from custom_components.aguasgo.const import DOMAIN, ISSUE_NO_NEW_DATA
+from custom_components.aguasgo.coordinator import issue_id as get_issue_id
 from custom_components.aguasgo.diagnostics import async_get_config_entry_diagnostics
 from custom_components.aguasgo.usage import last_full_day
 
@@ -168,7 +168,7 @@ async def test_no_new_data_is_reported(
     mock_client.get_hourly_consumption.side_effect = serve_history(NOW)
     await _setup(hass, mock_entry)
     issues = ir.async_get(hass)
-    issue_id = no_new_data_issue_id(mock_entry)
+    issue_id = get_issue_id(ISSUE_NO_NEW_DATA, mock_entry)
 
     async def advance(hours: int) -> Any:
         for _ in range(hours // 6):

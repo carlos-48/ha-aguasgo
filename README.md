@@ -60,6 +60,10 @@ water meter, Spain.*
 - **Lectura del contador** (m³) y **hora de la última lectura publicada**.
 - **Último día completo**: su consumo y el de su hora más baja. Si esa hora nunca
   baja de cero, algo pierde agua todo el tiempo.
+- **Consumo de este mes**, **del mes anterior** y **media diaria** de los últimos 30
+  días.
+- **Botón Sincronizar ahora** y sensor **Histórico de consumo**, que indica si la
+  importación está al día, en curso o interrumpida, y desde qué fecha hay datos.
 - **[Facturas](#facturas)**: consumo e importe aún sin facturar, fecha de la
   próxima factura, importe de la última y si está pendiente de pago.
 - **Coste del agua** opcional para el panel de Energía: precio fijo por m³ o
@@ -119,8 +123,10 @@ identificador interno, por ejemplo `S1A2B3C4D5E`) y con menos facturas antiguas.
 Puedes hacerlo más tarde en **⋮ → Reconfigurar**, sin perder el historial.
 
 La primera importación del histórico se hace en segundo plano y puede tardar
-varios minutos, o cerca de una hora si no se usa el código de la web.
-Si reinicias Home Assistant antes de que termine, vuelve a empezar solo.
+varios minutos, o cerca de una hora si no se usa el código de la web. Empieza por
+los días más recientes y guarda lo que va encontrando, así que **los primeros datos
+aparecen enseguida**. Si se interrumpe o reinicias Home Assistant, sigue donde se
+quedó. El sensor **Histórico de consumo** muestra cómo va.
 
 A la app y a la web les faltan horas distintas del histórico. La integración
 combina las dos para rellenar los huecos. A veces el servidor tarda en entregar
@@ -400,6 +406,13 @@ al día); **Reconfigurar** también la ajusta. Sin el código, el sensor aparece
   sola si aparecen.
 - **Si la compañía deja de publicar datos** durante 4 días, también verás un aviso
   en **Reparaciones**, que desaparece solo cuando vuelven.
+- **Si la compañía no responde**, los sensores conservan los últimos datos durante 2
+  días. La integración sigue intentándolo, cada vez más espaciado (hasta 4 horas), y
+  te avisa en **Reparaciones** tras 3 intentos fallidos seguidos.
+- **Al reiniciar Home Assistant** se muestran los datos guardados, sin esperar a la
+  compañía. La siguiente consulta se hace cuando toca.
+- **Una vez por semana se vuelven a leer los últimos 14 días**, por si la compañía ha
+  corregido algo.
 - Si tu cuenta tiene varios contratos, la integración usa el que tengas
   **seleccionado en la app** (la API de la app trabaja con uno a la vez).
 - Varias cuentas: añade la integración una vez por cuenta.
@@ -416,8 +429,14 @@ inundación o un caudalímetro propio.
 
 **¿Cada cuánto consulta? ¿Puedo pedir los datos ahora?**
 Aprende a qué hora publica tu compañía y pregunta entonces. Para forzar una
-consulta, recarga la integración (**AguasGo → ⋮ → Recargar**), pero no habrá nada
-nuevo hasta que la compañía publique.
+consulta, pulsa **Sincronizar ahora**, pero no habrá nada nuevo hasta que la compañía
+publique.
+
+**Falta algún día o hay algo mal en el histórico. ¿Puedo volver a leerlo?**
+Sí. En **Herramientas → Acciones**, elige **AguasGo: Volver a leer el histórico**, tu
+cuenta y el primer día (como mucho, de hace un año). Añade las horas que falten y
+corrige las que hayan cambiado, también en el coste. No borra nada. Las diferencias
+de 1 litro se ignoran, porque son redondeos.
 
 **Mi contador no aparece por horas en la app. ¿Funcionará?**
 No hay consumo por horas que mostrar, así que solo tendrás los datos de facturas.

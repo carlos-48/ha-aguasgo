@@ -17,14 +17,16 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.components.recorder.common import async_wait_recording_done
 
+from custom_components.aguasgo.cache import cache_store_key
 from custom_components.aguasgo.const import (
     CONF_COST_MODE,
     CONF_METER_ANCHOR,
     CONF_PRICE,
     COST_MODE_FIXED,
     DOMAIN,
+    ISSUE_NO_READINGS,
 )
-from custom_components.aguasgo.coordinator import no_readings_issue_id
+from custom_components.aguasgo.coordinator import issue_id as get_issue_id
 from custom_components.aguasgo.cost import cost_statistic_id
 from custom_components.aguasgo.schedule import PublicationSchedule
 from custom_components.aguasgo.statistics import (
@@ -37,7 +39,16 @@ from custom_components.aguasgo.statistics import (
 )
 from custom_components.aguasgo.web import history_store_key
 
-from .conftest import ENTRY_DATA, HISTORY_START, REFERENCE, SITE, UNIQUE_ID, hourly, serve_history
+from .conftest import (
+    ENTRY_DATA,
+    HISTORY_START,
+    REFERENCE,
+    SITE,
+    UNIQUE_ID,
+    hourly,
+    refresh_if_needed,
+    serve_history,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -85,6 +96,7 @@ async def _settle(hass: HomeAssistant) -> None:
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     await hass.config_entries.async_setup(entry.entry_id)
+    await refresh_if_needed(hass, entry)
     await _settle(hass)
 
 
@@ -205,6 +217,7 @@ async def _import_like_older_versions(
     await _setup(hass, entry)
     assert await hass.config_entries.async_unload(entry.entry_id)
     hass_storage.pop(history_store_key(UNIQUE_ID))
+    hass_storage.pop(cache_store_key(UNIQUE_ID), None)
     client.get_hourly_consumption.side_effect = serve
 
 
@@ -250,7 +263,7 @@ async def test_old_incomplete_hours_are_repaired_once(
         assert float(meter.state) == pytest.approx(400.002 + 0.002 * anchor_days)
         assert await hass.config_entries.async_unload(mock_entry.entry_id)
     # The second start only reads the latest days.
-    assert mock_client.get_hourly_consumption.await_count == 1
+    assert mock_client.get_hourly_consumption.await_count <= 1
 
 
 async def test_nothing_waits_for_the_database_during_startup(
@@ -326,11 +339,13 @@ async def test_cost_left_behind_is_recalculated(
     await _setup(hass, mock_entry)
     hass.config_entries.async_update_entry(mock_entry, options={})
     await hass.config_entries.async_reload(mock_entry.entry_id)
+    await refresh_if_needed(hass, mock_entry)
     mock_client.get_hourly_consumption.side_effect = serve_history(NOW - DAY)
     await _advance(hass, frozen_time, timedelta(hours=2))
     hass.config_entries.async_update_entry(mock_entry, options=FIXED)
     mock_client.get_hourly_consumption.side_effect = serve_history(NOW)
     await hass.config_entries.async_reload(mock_entry.entry_id)
+    await refresh_if_needed(hass, mock_entry)
     await _settle(hass)
     values = await _values(hass)
     cost = await _values(hass, COST_ID)
@@ -403,7 +418,7 @@ async def test_meter_without_hourly_readings(
     search = mock_client.get_hourly_consumption.await_count
     assert search > 20
     issues = ir.async_get(hass)
-    issue_id = no_readings_issue_id(mock_entry)
+    issue_id = get_issue_id(ISSUE_NO_READINGS, mock_entry)
     assert issues.async_get_issue(DOMAIN, issue_id) is not None
 
     mock_client.get_hourly_consumption.reset_mock()
@@ -412,6 +427,7 @@ async def test_meter_without_hourly_readings(
     assert mock_client.get_hourly_consumption.await_count <= 2
     # A restart does not search again either, and keeps the notice.
     await hass.config_entries.async_reload(mock_entry.entry_id)
+    await refresh_if_needed(hass, mock_entry)
     await _settle(hass)
     assert mock_client.get_hourly_consumption.await_count <= 3
     assert issues.async_get_issue(DOMAIN, issue_id) is not None
@@ -436,7 +452,7 @@ async def test_the_notice_disappears_with_the_entry(
     mock_client.get_hourly_consumption.side_effect = None
     mock_client.get_hourly_consumption.return_value = EMPTY
     await _setup(hass, mock_entry)
-    issue_id = no_readings_issue_id(mock_entry)
+    issue_id = get_issue_id(ISSUE_NO_READINGS, mock_entry)
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is not None
     await hass.config_entries.async_remove(mock_entry.entry_id)
     await hass.async_block_till_done()

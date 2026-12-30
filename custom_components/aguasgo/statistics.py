@@ -5,10 +5,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.recorder.models import (
     StatisticData,
@@ -31,7 +31,7 @@ from aguasgo.const import LOCAL_TZ
 from .const import BACKFILL_STOP_EMPTY_WINDOWS, DOMAIN
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import AsyncGenerator, Iterable, Sequence
 
     from homeassistant.core import HomeAssistant
 
@@ -183,18 +183,25 @@ class StoredHour:
 
 
 def merge_statistics(
-    stored: Sequence[StoredHour], readings: Iterable[HourlyReading], last_sum: float
+    stored: Sequence[StoredHour],
+    readings: Iterable[HourlyReading],
+    last_sum: float,
+    tolerance: float = 0.0,
 ) -> list[StatisticData]:
     """Return the rows to write so that the stored hours match the new readings.
 
     ``stored`` holds every imported hour from the first reading on (none if all the
     readings are newer). Readings win, except impossible ones, and stored hours
     without a reading stay. Only the rows from the first difference on are returned.
+
+    Stored hours that differ up to ``tolerance`` stay too: the website changes some by
+    1 L so that the total matches the meter, and the app does not.
     """
     values = {hour.start: hour.value for hour in stored}
     for reading in readings:
-        if reading.consumption_liters >= 0:
-            values[reading.start] = reading.consumption_liters
+        liters, known = reading.consumption_liters, values.get(reading.start)
+        if liters >= 0 and (known is None or known < 0 or abs(liters - known) > tolerance):
+            values[reading.start] = liters
     sums = {hour.start: hour.sum for hour in stored}
     total = stored[0].sum - stored[0].value if stored else last_sum
     rows: list[StatisticData] = []
@@ -219,32 +226,50 @@ def build_statistics(
     return rows
 
 
-async def async_backfill_readings(
-    client: AguasGoAppClient | AguasGoClient, until: date
-) -> list[HourlyReading]:
-    """Collect all available hourly history up to ``until``, going backwards.
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Walk:
+    """Where the search of the history, from today backwards, has got to."""
 
-    History may contain long gaps, so the walk only stops after
+    before: date
+    """Newest day not searched yet."""
+    empty: int = 0
+    """Windows without data in a row."""
+    finished: bool = False
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return a JSON-serializable representation."""
+        return {"before": self.before.isoformat(), "empty": self.empty}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Walk:
+        """Build an unfinished search from ``to_dict`` output."""
+        return cls(before=date.fromisoformat(data["before"]), empty=int(data["empty"]))
+
+
+async def async_walk_history(
+    client: AguasGoAppClient | AguasGoClient, walk: Walk
+) -> AsyncGenerator[tuple[tuple[HourlyReading, ...], Walk]]:
+    """Yield the hourly history window by window, the newest first.
+
+    History may contain long gaps, so the walk only finishes after
     ``BACKFILL_STOP_EMPTY_WINDOWS`` consecutive windows without data.
     """
-    readings: list[HourlyReading] = []
-    empty = 0
-    window_end = until
-    while empty < BACKFILL_STOP_EMPTY_WINDOWS and window_end >= _EARLIEST:
-        window_start = window_end - timedelta(days=_WINDOW_DAYS - 1)
+    while not walk.finished:
+        first = walk.before - timedelta(days=_WINDOW_DAYS - 1)
         try:
-            result = await client.get_hourly_consumption(window_start, window_end)
+            readings = (await client.get_hourly_consumption(first, walk.before)).readings
         except AguasGoRequestError as err:
-            _LOGGER.debug("History backfill stopped at %s: %s", window_start, err)
-            break
-        if result.readings:
-            readings.extend(result.readings)
-            empty = 0
-        else:
-            empty += 1
-        window_end = window_start - timedelta(days=1)
-    _LOGGER.debug("History backfill collected %d hourly readings", len(readings))
-    return readings
+            _LOGGER.debug("The history ends at %s: %s", first, err)
+            yield (), replace(walk, finished=True)
+            return
+        empty = 0 if readings else walk.empty + 1
+        before = first - timedelta(days=1)
+        walk = Walk(
+            before=before,
+            empty=empty,
+            finished=empty >= BACKFILL_STOP_EMPTY_WINDOWS or before < _EARLIEST,
+        )
+        yield readings, walk
 
 
 def missing_days(readings: Sequence[HourlyReading]) -> list[date]:

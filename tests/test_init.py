@@ -52,10 +52,11 @@ from custom_components.aguasgo.const import (
 from custom_components.aguasgo.cost import cost_statistic_id
 from custom_components.aguasgo.diagnostics import async_get_config_entry_diagnostics
 from custom_components.aguasgo.statistics import (
-    async_backfill_readings,
+    Walk,
     async_correct_website_days,
     async_fill_missing_hours,
     async_wait_imported,
+    async_walk_history,
     clock_back_days,
     missing_days,
     statistic_id,
@@ -79,6 +80,7 @@ from .conftest import (
     UNIQUE_ID,
     WEB_SESSION,
     hourly,
+    refresh_if_needed,
     serve_history,
 )
 
@@ -114,6 +116,7 @@ async def _last_stat(hass: HomeAssistant) -> dict[str, Any]:
 
 async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
     await hass.config_entries.async_setup(entry.entry_id)
+    await refresh_if_needed(hass, entry)
     await hass.async_block_till_done(wait_background_tasks=True)
     await async_wait_recording_done(hass)
 
@@ -384,14 +387,19 @@ async def test_backfill_walk(hass: HomeAssistant) -> None:
         return HourlyConsumption(readings=())
 
     client.get_hourly_consumption = AsyncMock(side_effect=serve)
-    readings = await async_backfill_readings(client, date(2026, 12, 19))
+    start = Walk(before=date(2026, 12, 19))
+    windows = [window async for window in async_walk_history(client, start)]
+    readings = [reading for window, _ in windows for reading in window]
+    assert [walk.finished for _, walk in windows] == [False] * (len(calls) - 1) + [True]
     assert len(calls) == 3 + BACKFILL_STOP_EMPTY_WINDOWS
     assert len(readings) == 2 * 13 * 24
     assert all((e - s).days == 12 for s, e in calls)
     assert all(b[1] == a[0] - timedelta(days=1) for a, b in itertools.pairwise(calls))
 
     client.get_hourly_consumption.side_effect = AguasGoRequestError(["too old"])
-    assert await async_backfill_readings(client, date(2026, 12, 19)) == []
+    windows = [window async for window in async_walk_history(client, start)]
+    assert windows == [((), Walk(before=start.before, finished=True))]
+    assert Walk.from_dict(windows[0][1].to_dict()) == start
 
 
 async def test_domain_constant() -> None:
@@ -569,6 +577,7 @@ async def test_cost_option_change_rebuilds(
         mock_entry, options={CONF_COST_MODE: COST_MODE_FIXED, CONF_PRICE: 4.0}
     )
     await hass.config_entries.async_reload(mock_entry.entry_id)
+    await refresh_if_needed(hass, mock_entry)
     await hass.async_block_till_done(wait_background_tasks=True)
     await async_wait_recording_done(hass)
     assert await _last_cost(hass) == pytest.approx(liters / 1000 * 4.0)
@@ -585,6 +594,7 @@ async def test_cost_enabled_after_history(
         mock_entry, options={CONF_COST_MODE: COST_MODE_FIXED, CONF_PRICE: 1.0}
     )
     await hass.config_entries.async_reload(mock_entry.entry_id)
+    await refresh_if_needed(hass, mock_entry)
     await hass.async_block_till_done(wait_background_tasks=True)
     await async_wait_recording_done(hass)
     assert await _last_cost(hass) == pytest.approx(liters / 1000)
@@ -744,6 +754,7 @@ async def test_invoice_mode_keeps_cost_before_known_invoices(
     ]
     hass.config_entries.async_update_entry(mock_entry, options={CONF_COST_MODE: COST_MODE_INVOICES})
     await hass.config_entries.async_reload(mock_entry.entry_id)
+    await refresh_if_needed(hass, mock_entry)
     await hass.async_block_till_done(wait_background_tasks=True)
     await async_wait_recording_done(hass)
     # 1 Sep - 1 Oct (60 L) kept at 1 EUR/m3; 31 EUR for October (62 L); the rest
@@ -1125,6 +1136,7 @@ async def test_website_gaps_are_filled_with_the_app(
     # A restart does not ask again before time.
     mock_client.get_hourly_consumption.reset_mock()
     await hass.config_entries.async_reload(mock_entry.entry_id)
+    await refresh_if_needed(hass, mock_entry)
     await _refresh(hass, frozen_time)
     assert _asked(mock_client) == set()
     assert _no_reauth(hass)
@@ -1239,6 +1251,7 @@ async def test_empty_answers_are_asked_again(
     # Neither does a restart.
     mock_client.get_hourly_consumption.reset_mock()
     await hass.config_entries.async_reload(mock_entry.entry_id)
+    await refresh_if_needed(hass, mock_entry)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert all(
         call.args[1] >= date(2026, 12, 1)

@@ -195,6 +195,24 @@
             "name": "Estat"
           }
         }
+      },
+      "month_consumption": {
+        "name": "Consum d'aquest mes"
+      },
+      "previous_month_consumption": {
+        "name": "Consum del mes anterior"
+      },
+      "daily_average": {
+        "name": "Mitjana diària dels últims 30 dies"
+      },
+      "history": {
+        "name": "Històric de consum",
+        "state": {
+          "up_to_date": "Al dia",
+          "importing": "Important",
+          "retrying": "Interromput, es tornarà a provar",
+          "no_readings": "Sense lectures per hores"
+        }
       }
     },
     "binary_sensor": {
@@ -293,6 +311,11 @@
           }
         }
       }
+    },
+    "button": {
+      "sync": {
+        "name": "Sincronitza ara"
+      }
     }
   },
   "exceptions": {
@@ -304,6 +327,18 @@
     },
     "no_contracts": {
       "message": "El compte no té contractes de subministrament."
+    },
+    "sync_failed": {
+      "message": "No s'ha pogut sincronitzar: {error}"
+    },
+    "entry_not_loaded": {
+      "message": "Aquest compte d'AguasGo no existeix o no està carregat."
+    },
+    "invalid_start_date": {
+      "message": "La data no pot ser futura ni de fa més de {days} dies."
+    },
+    "history_busy": {
+      "message": "AguasGo ja està treballant en l'històric. Torna-ho a provar d'ací a uns minuts."
     }
   },
   "options": {
@@ -441,6 +476,30 @@
     "no_new_data": {
       "title": "La companyia d'aigua no publica dades noves",
       "description": "L'última dada de **{account}** és del {date}. AguasGo es connecta bé, però la companyia no ha publicat res des d'aleshores.\n\nNo has de fer res: la integració continua comprovant-ho i recuperarà els dies que falten quan es publiquen. Mentrestant, **els avisos de fuita i de consum alt no poden detectar res nou**.\n\nComprova si l'app **Global Omnium** mostra dades més recents. Si és així, obri una incidència des de l'enllaç. Si tampoc les mostra i dura molts dies, pregunta a la teua companyia pel comptador."
+    },
+    "connection_failed": {
+      "title": "No es pot connectar amb la companyia d'aigua",
+      "description": "AguasGo porta diversos intents seguits sense poder llegir les dades de **{account}**. L'última vegada que ho va aconseguir va ser el {date}.\n\nMotiu: {error}\n\nNo has de fer res: sol ser una avaria o un manteniment de la companyia. La integració continua provant-ho cada poques hores i recuperarà els dies que falten. Mentrestant, **els avisos de fuita i de consum alt no poden detectar res nou**.\n\nSi l'app **Global Omnium** funciona i aquest avís continua demà, obri una incidència des de l'enllaç."
+    },
+    "import_failed": {
+      "title": "No es pot importar l'històric de consum",
+      "description": "AguasGo porta diversos intents seguits sense poder descarregar l'històric de **{account}**.\n\nMotiu: {error}\n\nNo has de fer res: la integració ho tornarà a provar sola, cada vegada més espaiat. Si dura diversos dies, obri una incidència des de l'enllaç."
+    }
+  },
+  "services": {
+    "reimport": {
+      "name": "Tornar a llegir l'històric",
+      "description": "Torna a demanar a la companyia el consum per hores des d'un dia: afegeix les hores que falten i corregix les que hagen canviat. Treballa en segon pla i tarda uns dos segons per dia.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Compte",
+          "description": "Compte d'AguasGo."
+        },
+        "start_date": {
+          "name": "Des de",
+          "description": "Primer dia que es torna a llegir, com a màxim de fa un any."
+        }
+      }
     }
   }
 }

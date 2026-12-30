@@ -62,5 +62,11 @@ class AguasGoEntity(CoordinatorEntity[AguasGoCoordinator]):
 
     @property
     def available(self) -> bool:
-        """Return whether the contract is still present."""
-        return super().available and self.contract_data is not None
+        """Return whether there is data worth showing.
+
+        The company publishes once a day, so a failed check does not make the last
+        data wrong: it is kept for some time.
+        """
+        return (
+            super().available or self.coordinator.has_recent_data
+        ) and self.contract_data is not None

@@ -16,7 +16,7 @@ from homeassistant.const import CURRENCY_EURO, PERCENTAGE, EntityCategory, UnitO
 
 from aguasgo.const import LOCAL_TZ
 
-from .const import PERIOD_DAYS
+from .const import HISTORY_STATES, PERIOD_DAYS
 from .entity import AguasGoEntity, usage_attributes
 
 if TYPE_CHECKING:
@@ -37,7 +37,7 @@ PARALLEL_UPDATES = 0
 class AguasGoSensorEntityDescription(SensorEntityDescription):
     """Describes an AguasGo sensor."""
 
-    value_fn: Callable[[AguasGoCoordinator, ContractData], float | datetime | date | None]
+    value_fn: Callable[[AguasGoCoordinator, ContractData], float | str | datetime | date | None]
     attributes_fn: Callable[[AguasGoCoordinator], dict[str, Any]] | None = None
 
 
@@ -94,6 +94,33 @@ def _last_day_attributes(coordinator: AguasGoCoordinator) -> dict[str, Any]:
     }
 
 
+def _month_attributes(coordinator: AguasGoCoordinator) -> dict[str, Any]:
+    return {"since": coordinator.usage.months.start if coordinator.usage else None}
+
+
+def _previous_month_attributes(coordinator: AguasGoCoordinator) -> dict[str, Any]:
+    return {"since": coordinator.usage.months.previous_start if coordinator.usage else None}
+
+
+def _previous_month(coordinator: AguasGoCoordinator) -> float | None:
+    previous = coordinator.usage.months.previous if coordinator.usage else None
+    return None if previous is None else previous / 1000
+
+
+def _daily_average(coordinator: AguasGoCoordinator) -> float | None:
+    """Average of the last 30 days, which end at midnight."""
+    month = coordinator.usage.comparisons["month"] if coordinator.usage else None
+    return round(month.consumption / PERIOD_DAYS["month"], 1) if month else None
+
+
+def _history_attributes(coordinator: AguasGoCoordinator) -> dict[str, Any]:
+    return {
+        "since": coordinator.history_since,
+        "next_attempt": coordinator.next_import,
+        "last_error": coordinator.import_error,
+    }
+
+
 SENSORS: tuple[AguasGoSensorEntityDescription, ...] = (
     AguasGoSensorEntityDescription(
         key="meter_reading",
@@ -127,6 +154,41 @@ SENSORS: tuple[AguasGoSensorEntityDescription, ...] = (
         suggested_display_precision=0,
         value_fn=lambda c, _: day.minimum if (day := _last_day(c)) else None,
         attributes_fn=_last_day_attributes,
+    ),
+    AguasGoSensorEntityDescription(
+        key="month_consumption",
+        translation_key="month_consumption",
+        device_class=SensorDeviceClass.WATER,
+        native_unit_of_measurement=UnitOfVolume.CUBIC_METERS,
+        suggested_display_precision=2,
+        value_fn=lambda c, _: c.usage.months.consumption / 1000 if c.usage else None,
+        attributes_fn=_month_attributes,
+    ),
+    AguasGoSensorEntityDescription(
+        key="previous_month_consumption",
+        translation_key="previous_month_consumption",
+        device_class=SensorDeviceClass.WATER,
+        native_unit_of_measurement=UnitOfVolume.CUBIC_METERS,
+        suggested_display_precision=2,
+        value_fn=lambda c, _: _previous_month(c),
+        attributes_fn=_previous_month_attributes,
+    ),
+    AguasGoSensorEntityDescription(
+        key="daily_average",
+        translation_key="daily_average",
+        device_class=SensorDeviceClass.WATER,
+        native_unit_of_measurement=UnitOfVolume.LITERS,
+        suggested_display_precision=0,
+        value_fn=lambda c, _: _daily_average(c),
+    ),
+    AguasGoSensorEntityDescription(
+        key="history",
+        translation_key="history",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(HISTORY_STATES),
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda c, _: c.history_status,
+        attributes_fn=_history_attributes,
     ),
     AguasGoSensorEntityDescription(
         key="unbilled_consumption",
@@ -200,7 +262,7 @@ class AguasGoSensor(AguasGoEntity, SensorEntity):
     entity_description: AguasGoSensorEntityDescription
 
     @property
-    def native_value(self) -> float | datetime | date | None:
+    def native_value(self) -> float | str | datetime | date | None:
         """Return the sensor value."""
         data = self.contract_data
         if data is None:
