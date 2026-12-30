@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from itertools import groupby
 from statistics import median
 from typing import TYPE_CHECKING, Any, Final
@@ -177,6 +177,39 @@ def last_full_day(hours: Mapping[datetime, float], end: datetime) -> Day | None:
     )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Months:
+    """Consumption of the calendar month of the newest hour and of the one before."""
+
+    start: date
+    consumption: float
+    previous_start: date
+    previous: float | None
+    """``None`` if the history does not cover that month."""
+
+
+def by_month(hours: Sequence[tuple[datetime, float]]) -> Months:
+    """Add up the hours (sorted, at least one) of the last two months."""
+
+    def month(day: date) -> list[float]:
+        return [
+            liters
+            for start, liters in hours
+            if (local := start.astimezone(LOCAL_TZ)).year == day.year and local.month == day.month
+        ]
+
+    start = hours[-1][0].astimezone(LOCAL_TZ).date().replace(day=1)
+    previous_start = (start - timedelta(days=1)).replace(day=1)
+    previous = month(previous_start)
+    expected = (start - previous_start).days * 24
+    return Months(
+        start=start,
+        consumption=sum(month(start)),
+        previous_start=previous_start,
+        previous=sum(previous) if len(previous) >= expected * MIN_COVERAGE else None,
+    )
+
+
 def is_high(comparison: Comparison, settings: Mapping[str, Any]) -> bool:
     """Return whether the consumption exceeds any of the limits.
 
@@ -203,6 +236,7 @@ class Usage:
     runs: dict[str, Run | None]
     comparisons: dict[str, Comparison | None]
     last_day: Day | None
+    months: Months
 
 
 def alert_settings(options: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
@@ -213,10 +247,10 @@ def alert_settings(options: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
 
 def needed_days(settings: Mapping[str, Mapping[str, Any]]) -> int:
     """Return how many days of history the analysis needs."""
-    return (
-        max(days * (int(settings[alert][CONF_PERIODS]) + 1) for alert, days in PERIOD_DAYS.items())
-        + 2
+    compared = max(
+        days * (int(settings[alert][CONF_PERIODS]) + 1) for alert, days in PERIOD_DAYS.items()
     )
+    return max(compared, 2 * 31) + 2
 
 
 def analyze(
@@ -227,9 +261,10 @@ def analyze(
     The newest hour is left out: it is published before it ends, often as zero,
     and that would hide a leak.
     """
-    hours = hours[:-1]
-    if not hours:
+    if len(hours) < 2:  # noqa: PLR2004
         return None
+    months = by_month(hours)
+    hours = hours[:-1]
     end = hours[-1][0] + _HOUR
     known = dict(hours)
     return Usage(
@@ -250,4 +285,5 @@ def analyze(
             for alert, days in PERIOD_DAYS.items()
         },
         last_day=last_full_day(known, end),
+        months=months,
     )

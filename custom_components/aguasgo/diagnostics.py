@@ -37,10 +37,15 @@ async def async_get_config_entry_diagnostics(
     return {
         "entry": async_redact_data(entry.as_dict(), TO_REDACT),
         "authenticated": coordinator.client.is_authenticated,
+        "history": coordinator.history_status,
+        "history_since": (
+            coordinator.history_since.isoformat() if coordinator.history_since else None
+        ),
         "history_import_running": coordinator.backfill_running,
         "website_synchronized": coordinator.meter_anchor is not None,
         "meter_known": coordinator.meter_index is not None,
         "refreshed_at": data.refreshed_at.isoformat() if data.refreshed_at else None,
+        "refresh_failures": coordinator.refresh_failures,
         "cost_mode": coordinator.cost_mode,
         "alerts": coordinator.alerts,
         "usage": asdict(coordinator.usage) if coordinator.usage else None,

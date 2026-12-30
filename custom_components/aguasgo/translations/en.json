@@ -195,6 +195,24 @@
             "name": "Status"
           }
         }
+      },
+      "month_consumption": {
+        "name": "Consumption this month"
+      },
+      "previous_month_consumption": {
+        "name": "Consumption last month"
+      },
+      "daily_average": {
+        "name": "Daily average of the last 30 days"
+      },
+      "history": {
+        "name": "Consumption history",
+        "state": {
+          "up_to_date": "Up to date",
+          "importing": "Importing",
+          "retrying": "Interrupted, will be retried",
+          "no_readings": "No hourly readings"
+        }
       }
     },
     "binary_sensor": {
@@ -293,6 +311,11 @@
           }
         }
       }
+    },
+    "button": {
+      "sync": {
+        "name": "Synchronize now"
+      }
     }
   },
   "exceptions": {
@@ -304,6 +327,18 @@
     },
     "no_contracts": {
       "message": "The account has no supply contracts."
+    },
+    "sync_failed": {
+      "message": "Could not synchronize: {error}"
+    },
+    "entry_not_loaded": {
+      "message": "That AguasGo account does not exist or is not loaded."
+    },
+    "invalid_start_date": {
+      "message": "The date cannot be in the future or more than {days} days ago."
+    },
+    "history_busy": {
+      "message": "AguasGo is already working on the history. Try again in a few minutes."
     }
   },
   "options": {
@@ -441,6 +476,30 @@
     "no_new_data": {
       "title": "The water company is not publishing new data",
       "description": "The latest data of **{account}** is from {date}. AguasGo connects correctly, but the company has published nothing since then.\n\nThere is nothing to do: the integration keeps checking and will recover the missing days when they are published. Meanwhile, **the leak and high consumption alerts cannot detect anything new**.\n\nCheck whether the **Global Omnium** app shows more recent data. If it does, open an issue from the link. If it does not and this lasts for many days, ask your company about the meter."
+    },
+    "connection_failed": {
+      "title": "Cannot connect to the water company",
+      "description": "AguasGo has failed several times in a row to read the data of **{account}**. The last time it worked was {date}.\n\nReason: {error}\n\nThere is nothing to do: it is usually a breakdown or maintenance of the company. The integration tries again every few hours and will recover the missing days. Meanwhile, **the leak and high consumption alerts cannot detect anything new**.\n\nIf the **Global Omnium** app works and this notice is still here tomorrow, open an issue from the link."
+    },
+    "import_failed": {
+      "title": "Cannot import the consumption history",
+      "description": "AguasGo has failed several times in a row to download the history of **{account}**.\n\nReason: {error}\n\nThere is nothing to do: the integration will try again on its own, less often each time. If this lasts for several days, open an issue from the link."
+    }
+  },
+  "services": {
+    "reimport": {
+      "name": "Read the history again",
+      "description": "Asks the company again for the hourly consumption since a day: adds the missing hours and corrects the ones that changed. It works in the background and takes about two seconds per day.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "AguasGo account."
+        },
+        "start_date": {
+          "name": "Since",
+          "description": "First day to read again, at most one year ago."
+        }
+      }
     }
   }
 }

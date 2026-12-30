@@ -22,6 +22,7 @@ from aguasgo import (
     Town,
 )
 from aguasgo.const import LOCAL_TZ
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -33,6 +34,7 @@ from custom_components.aguasgo.const import (
     CONF_SITE,
     CONF_TOWN,
     DOMAIN,
+    REFRESH_SOON,
 )
 from custom_components.aguasgo.helpers import build_unique_id
 
@@ -225,3 +227,12 @@ def no_import_pause() -> Generator[None]:
         patch("custom_components.aguasgo.statistics._IMPORT_CHECK_INTERVAL", 0),
     ):
         yield
+
+
+async def refresh_if_needed(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Do now the refresh that follows a start with cached data, seconds later."""
+    await hass.async_block_till_done(wait_background_tasks=True)
+    if entry.state is ConfigEntryState.LOADED:
+        coordinator = entry.runtime_data
+        if coordinator.update_interval == REFRESH_SOON:
+            await coordinator.async_refresh()

@@ -3,6 +3,53 @@
 Versions use calendar versioning `YEAR.MONTH.PATCH` (for example `2026.12.0`,
 then `2026.12.1` for later fixes in the same month).
 
+## [2026.12.15] - 2026-12-31
+
+### Español
+
+**Añadido**
+
+- Los primeros datos aparecen enseguida: el histórico se importa del más reciente al
+  más antiguo y se guarda por partes. Si se interrumpe, sigue donde se quedó en vez de
+  empezar de cero.
+- Botón **Sincronizar ahora**.
+- Sensor **Histórico de consumo**: al día, importando, interrumpido o sin lecturas.
+- Consumo de este mes, del mes anterior y media diaria de los últimos 30 días.
+- Acción **Volver a leer el histórico** desde una fecha.
+- Avisos en Reparaciones si la compañía no responde o si no se puede importar el
+  histórico, tras 3 intentos fallidos seguidos.
+
+**Cambiado**
+
+- Al reiniciar Home Assistant se muestran los últimos datos guardados, sin iniciar
+  sesión ni esperar a la compañía.
+- Si la compañía no responde, los sensores conservan los últimos datos durante 2 días
+  en vez de quedar no disponibles.
+- Una vez por semana se vuelven a leer los últimos 14 días, por si la compañía ha
+  corregido algo.
+
+### English
+
+**Added**
+
+- The first data appears soon: the history is imported from the newest day to the
+  oldest and stored by parts. If interrupted, it goes on from there instead of starting
+  again.
+- **Synchronize now** button.
+- **Consumption history** sensor: up to date, importing, interrupted or no readings.
+- Consumption of this month, of the previous one and daily average of the last 30 days.
+- **Read the history again** action, from a given date.
+- Notices in Repairs if the company does not answer or the history cannot be imported,
+  after 3 failed attempts in a row.
+
+**Changed**
+
+- After a restart of Home Assistant the last stored data is shown, without logging in
+  or waiting for the company.
+- If the company does not answer, the sensors keep the last data for 2 days instead of
+  becoming unavailable.
+- Once a week the last 14 days are read again, in case the company corrected them.
+
 ## [2026.12.14] - 2026-12-30
 
 ### Español

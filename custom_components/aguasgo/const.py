@@ -95,8 +95,24 @@ ALERTS: Final[dict[str, dict[str, Any]]] = {
 }
 """Default settings, chosen by replaying four years of hours of a real home."""
 
-ERROR_RETRY_INTERVAL: Final = timedelta(hours=1)
-"""Time until the next check after an error (see ``schedule`` for the usual ones)."""
+REFRESH_SOON: Final = timedelta(seconds=5)
+"""Not zero: Home Assistant takes an empty interval as no updates at all."""
+PENDING_CHECK_INTERVAL: Final = timedelta(hours=1)
+"""Shortest time until a pending check of the history (see ``schedule`` for the rest)."""
+ERROR_DELAYS: Final = (
+    timedelta(minutes=30),
+    timedelta(hours=1),
+    timedelta(hours=2),
+    timedelta(hours=4),
+)
+"""Time until the next check after each error in a row."""
+ERRORS_TO_REPORT: Final = 3
+"""Errors in a row from which the user is told."""
+KEEP_DATA_FOR: Final = timedelta(days=2)
+"""How long the last data is shown while the company does not answer.
+
+It is published once a day, so it is as good as it can be for a while.
+"""
 
 NO_READINGS_INTERVAL: Final = timedelta(hours=24)
 """Time between checks of a contract whose meter does not send hourly readings."""
@@ -109,8 +125,20 @@ hours. If they start, the daily check finds them.
 MAX_IMPORT_DELAY: Final = timedelta(hours=24)
 """Longest time between attempts of a history import that keeps failing."""
 
+SERVICE_REIMPORT: Final = "reimport"
+ATTR_START_DATE: Final = "start_date"
+
+HISTORY_DONE: Final = "up_to_date"
+HISTORY_IMPORTING: Final = "importing"
+HISTORY_RETRYING: Final = "retrying"
+HISTORY_NONE: Final = "no_readings"
+HISTORY_STATES: Final = (HISTORY_DONE, HISTORY_IMPORTING, HISTORY_RETRYING, HISTORY_NONE)
+
 ISSUE_NO_READINGS: Final = "no_hourly_readings"
 ISSUE_NO_NEW_DATA: Final = "no_new_data"
+ISSUE_CONNECTION: Final = "connection_failed"
+ISSUE_IMPORT: Final = "import_failed"
+ISSUES: Final = (ISSUE_NO_READINGS, ISSUE_NO_NEW_DATA, ISSUE_CONNECTION, ISSUE_IMPORT)
 NO_NEW_DATA_AFTER: Final = timedelta(days=4)
 """Age of the newest hour from which the user is told that no data arrives."""
 DOCS_URL: Final = "https://github.com/carlos-48/ha-aguasgo"
@@ -120,6 +148,18 @@ RECENT_DAYS: Final = 2
 
 The previous day is always read again: the newest hour is published before it
 ends, and it is only completed with the batch of the next day.
+"""
+REREAD_INTERVAL: Final = timedelta(days=7)
+REREAD_DAYS: Final = 14
+"""Days read again once a week, in case the company corrected them."""
+REREAD_TOLERANCE: Final = 1.0
+"""Litres of difference that are only rounding (see ``merge_statistics``)."""
+REIMPORT_MAX_DAYS: Final = 366
+"""Oldest day that the user can read again (one request per day)."""
+IMPORT_GROWTH: Final = 4
+"""The history found so far is stored when it is this many times longer.
+
+Every row holds the sum of the ones before, so all are written again each time.
 """
 REPAIR_MAX_DAYS: Final = 60
 """Days read again, once, to complete the hours that older versions left half done."""
@@ -145,3 +185,4 @@ COST_STORE_VERSION: Final = 1
 SESSION_STORE_VERSION: Final = 1
 ARCHIVE_STORE_VERSION: Final = 1
 HISTORY_STORE_VERSION: Final = 1
+CACHE_STORE_VERSION: Final = 1

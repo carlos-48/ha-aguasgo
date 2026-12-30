@@ -33,6 +33,23 @@
       },
       "last_invoice": {
         "default": "mdi:receipt-text"
+      },
+      "month_consumption": {
+        "default": "mdi:calendar-month"
+      },
+      "previous_month_consumption": {
+        "default": "mdi:calendar-arrow-left"
+      },
+      "daily_average": {
+        "default": "mdi:chart-line-variant"
+      },
+      "history": {
+        "default": "mdi:database-check",
+        "state": {
+          "importing": "mdi:database-import",
+          "retrying": "mdi:database-clock",
+          "no_readings": "mdi:database-off"
+        }
       }
     },
     "binary_sensor": {
@@ -78,6 +95,16 @@
           "on": "mdi:receipt-text-clock"
         }
       }
+    },
+    "button": {
+      "sync": {
+        "default": "mdi:cloud-refresh"
+      }
+    }
+  },
+  "services": {
+    "reimport": {
+      "service": "mdi:database-refresh"
     }
   }
 }
